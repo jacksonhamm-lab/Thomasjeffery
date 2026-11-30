@@ -4,11 +4,9 @@ Knitwear, shirts, scarves and gloves, sport coats, suits, gift certificates, and
 
 ## The Holiday Gift Bonus, November 9 to December 24
 
-Spend $250 or more, or buy a gift certificate, and get a bonus voucher for the next visit: $50 on $250, $100 on $500, $150 on $750, $200 on $1,000.
+Buy a gift certificate and get a bonus voucher for the next visit: $50 on $250, $100 on $500, $150 on $750, $200 on $1,000.
 
-- Spend is before tax and includes sale items.
-- Buying a gift certificate counts toward the spend.
-- Amounts paid with a gift certificate or voucher don't count toward the spend.
+- The bonus voucher comes with the purchase of a gift certificate.
 - Bonus vouchers are for a future visit and can't be used on sale items. They have no expiry date.
 - Gift certificates can be used on anything in the store, sale items included.
 
