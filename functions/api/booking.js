@@ -37,6 +37,10 @@ export async function onRequestPost(context) {
       appointmentType: form.get('appointmentType') || '',
       customAppointment: form.get('customAppointment') || '',
       notes: form.get('notes') || '',
+      // Wedding form only, all optional.
+      weddingDate: /^\d{4}-\d{2}-\d{2}$/.test(form.get('weddingDate') || '') ? form.get('weddingDate') : '',
+      role: String(form.get('role') || '').slice(0, 40),
+      partySize: Math.max(0, Math.min(40, parseInt(form.get('partySize'), 10) || 0)),
     };
 
     if (!data.firstName || !data.email) {
@@ -136,6 +140,9 @@ function renderHtml(d) {
             ${row('Phone', d.phone)}
             ${row('Preferred Day', d.preferredDay)}
             ${row('Preferred Time', d.preferredTime)}
+            ${row('Wedding Date', d.weddingDate ? prettyDate(d.weddingDate) : '')}
+            ${row('Booking As', d.role)}
+            ${row('People Needing Suits', d.partySize ? (d.partySize > 10 ? 'More than 10' : String(d.partySize)) : '')}
             ${row('Notes', d.notes)}
           </table>
           <p style="margin:32px 0 0 0;padding-top:24px;border-top:1px solid #E5E5E5;font-size:12px;color:#6B6B6B;line-height:1.6;">Reply directly to this email to reach ${escapeHtml(d.firstName) || 'the customer'}.</p>
@@ -158,10 +165,18 @@ function renderText(d) {
     d.phone ? `Phone: ${d.phone}` : '',
     d.preferredDay ? `Preferred Day: ${d.preferredDay}` : '',
     d.preferredTime ? `Preferred Time: ${d.preferredTime}` : '',
+    d.weddingDate ? `Wedding Date: ${prettyDate(d.weddingDate)}` : '',
+    d.role ? `Booking As: ${d.role}` : '',
+    d.partySize ? `People Needing Suits: ${d.partySize > 10 ? 'More than 10' : d.partySize}` : '',
     d.notes ? `Notes: ${d.notes}` : '',
     '',
     `Reply directly to this email to reach ${d.firstName || 'the customer'}.`,
   ].filter(Boolean).join('\n');
+}
+
+function prettyDate(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 }
 
 function escapeHtml(s) {

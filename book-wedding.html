@@ -293,7 +293,7 @@
       color: rgba(28,43,57,0.55);
       margin-bottom: 8px;
     }
-    input[type="text"], input[type="email"], input[type="tel"], select, textarea {
+    input[type="text"], input[type="email"], input[type="tel"], input[type="date"], select, textarea {
       width: 100%;
       background: rgba(28,43,57,0.04);
       border: 1px solid rgba(28,43,57,0.14);
@@ -821,9 +821,49 @@
         </div>
       </div>
 
+      <div class="form-row">
+        <div class="field">
+          <label for="weddingDate">Wedding Date (optional)</label>
+          <input type="date" name="weddingDate" id="weddingDate">
+        </div>
+        <div class="field">
+          <label for="role">Your Role (optional)</label>
+          <select name="role" id="role">
+            <option value="">Select…</option>
+            <option>Groom</option>
+            <option>Bride</option>
+            <option>Groomsman</option>
+            <option>Father of the groom</option>
+            <option>Father of the bride</option>
+            <option>Guest</option>
+            <option>Other</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="field">
+          <label for="partySize">People Needing Suits (optional)</label>
+          <select name="partySize" id="partySize">
+            <option value="">Select…</option>
+            <option value="1">Just one</option>
+            <option>2</option>
+            <option>3</option>
+            <option>4</option>
+            <option>5</option>
+            <option>6</option>
+            <option>7</option>
+            <option>8</option>
+            <option>9</option>
+            <option>10</option>
+            <option value="11">More than 10</option>
+          </select>
+        </div>
+      </div>
+
       <div class="field form__notes-wrap">
         <label for="notes">What are you shopping for?</label>
-        <textarea name="notes" id="notes" placeholder="Wedding date, party size, or anything else that helps us prepare."></textarea>
+        <textarea name="notes" id="notes" placeholder="Colours, styles, or anything else that helps us prepare."></textarea>
       </div>
 
       <p class="form__confirm">We'll confirm your appointment within one business day.</p>

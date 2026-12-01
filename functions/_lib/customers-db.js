@@ -103,21 +103,26 @@ export async function saveBooking(db, d) {
     ? await db.prepare(`SELECT id, notes FROM customers WHERE lower(email) = ? AND status != 'removed' ORDER BY id DESC LIMIT 1`).bind(email).first()
     : null;
 
-  const what = `Booked on the website: ${[type, d.appointmentType].filter(Boolean).join(', ') || 'appointment'}${asked ? ` (asked for ${asked})` : ''}${d.notes ? `. Notes: ${d.notes}` : ''}`;
+  const wedding = d.weddingDate || '';
+  const party = d.partySize || 0;
+  const role = d.role && d.role !== 'Groom' ? d.role : '';
+  const notes = [role ? `Booked as: ${role}` : '', d.notes].filter(Boolean).join('. ');
+  const what = `Booked on the website: ${[type, d.appointmentType].filter(Boolean).join(', ') || 'appointment'}${asked ? ` (asked for ${asked})` : ''}${role ? `. Booking as ${role.toLowerCase()}` : ''}${notes && d.notes ? `. Notes: ${d.notes}` : ''}`;
 
   if (existing) {
     await db.batch([
-      db.prepare(`UPDATE customers SET status = 'new', requested = ?, appointment_note = ?, phone = CASE WHEN ? != '' THEN ? ELSE phone END, updated_at = datetime('now') WHERE id = ?`)
-        .bind(today, asked ? `Asked for ${asked}` : '', d.phone || '', d.phone || '', existing.id),
+      db.prepare(`UPDATE customers SET status = 'new', requested = ?, appointment_note = ?, phone = CASE WHEN ? != '' THEN ? ELSE phone END,
+        wedding_date = CASE WHEN ? != '' THEN ? ELSE wedding_date END, party_size = CASE WHEN ? > 0 THEN ? ELSE party_size END, updated_at = datetime('now') WHERE id = ?`)
+        .bind(today, asked ? `Asked for ${asked}` : '', d.phone || '', d.phone || '', wedding, wedding, party, party, existing.id),
       db.prepare(`INSERT INTO activity (customer_id, what) VALUES (?, ?)`).bind(existing.id, what),
     ]);
     return existing.id;
   }
 
   const res = await db.prepare(
-    `INSERT INTO customers (name, email, phone, type, service, custom, requested, status, appointment_note, notes, source)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, 'website')`
-  ).bind(name, email, d.phone || '', type, d.appointmentType || '', custom, today, asked ? `Asked for ${asked}` : '', d.notes || '').run();
+    `INSERT INTO customers (name, email, phone, type, service, custom, requested, status, appointment_note, wedding_date, party_size, notes, source)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, 'website')`
+  ).bind(name, email, d.phone || '', type, d.appointmentType || '', custom, today, asked ? `Asked for ${asked}` : '', wedding, party, notes).run();
   const id = res.meta.last_row_id;
   await db.prepare(`INSERT INTO activity (customer_id, what) VALUES (?, ?)`).bind(id, what).run();
   return id;
