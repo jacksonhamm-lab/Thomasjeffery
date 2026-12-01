@@ -47,6 +47,26 @@ const SCHEMA = [
     what TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS activity_customer ON activity(customer_id)`,
+  `CREATE TABLE IF NOT EXISTS party_members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER NOT NULL,
+    name TEXT DEFAULT '',
+    role TEXT DEFAULT 'Groomsman',
+    phone TEXT DEFAULT '',
+    jacket TEXT DEFAULT '',
+    pant TEXT DEFAULT '',
+    shirt TEXT DEFAULT '',
+    colour TEXT DEFAULT '',
+    custom INTEGER DEFAULT 0,
+    ordered INTEGER DEFAULT 0,
+    fitted INTEGER DEFAULT 0,
+    paid INTEGER DEFAULT 0,
+    picked_up INTEGER DEFAULT 0,
+    notes TEXT DEFAULT '',
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now'))
+  )`,
+  `CREATE INDEX IF NOT EXISTS party_customer ON party_members(customer_id)`,
   `CREATE TABLE IF NOT EXISTS login_attempts (
     ip TEXT NOT NULL,
     at TEXT DEFAULT (datetime('now'))

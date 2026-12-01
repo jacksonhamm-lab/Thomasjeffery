@@ -72,6 +72,20 @@
   .shade.open { display: flex; }
   .panel { background: var(--paper); border-radius: 18px; width: min(860px, 100%); padding: 30px 34px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
   .panel h3 { font-size: 1.6rem; font-weight: 400; margin: 0 0 4px; }
+  .panel.wide { width: min(1560px, 100%); padding: 26px 24px; }
+  .sheet th { padding: 10px 6px; font-size: .72rem; }
+  .sheet { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: .95rem; }
+  .sheet td { padding: 6px 6px; vertical-align: middle; }
+  .sheet input[type=text], .sheet select { width: 100%; padding: 10px 10px; border: 2px solid var(--line); border-radius: 8px; background: #fff; font-size: .95rem; }
+  .sheet input[type=text]:focus, .sheet select:focus { border-color: var(--navy); outline: none; }
+  .sheet .tick { text-align: center; }
+  .sheet .tick input { width: 30px; height: 30px; accent-color: var(--green); cursor: pointer; }
+  .sheet tr.done td { background: #F1F7F2; }
+  .sheet .rm { border: 0; background: none; color: var(--muted); font-size: .85rem; text-decoration: underline; padding: 6px; }
+  .progress { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 10px; font-size: .9rem; color: var(--muted); }
+  .progress b { color: var(--navy); font-weight: 400; font-size: 1.05rem; }
+  .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; width: 120px; margin-top: 4px; }
+  .bar i { display: block; height: 100%; background: var(--green); }
   .panel .close { float: right; }
   .stagebtns { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0 6px; }
   .stagebtns button { padding: 10px 16px; border-radius: 10px; border: 2px solid var(--line); background: #fff; font-size: .9rem; }
@@ -97,6 +111,7 @@
     #print h2 { font-size: 13pt; margin: 16pt 0 6pt; }
     #print table { border: 1px solid #999; font-size: 11pt; }
     #print td, #print th { border-bottom: 1px solid #ccc; padding: 6pt 8pt; }
+    #print .box { display: inline-block; width: 12pt; height: 12pt; border: 1px solid #333; text-align: center; line-height: 12pt; }
   }
   @media (max-width: 700px) { header, nav, main { padding-left: 16px; padding-right: 16px; } .cards { grid-template-columns: 1fr; } .grid2 { grid-template-columns: 1fr; } }
 </style>
@@ -115,6 +130,7 @@
   <button data-tab="today" class="on">Today</button>
   <button data-tab="reply">Needs a reply <b id="nReply" hidden></b></button>
   <button data-tab="follow">Follow up <b id="nFollow" hidden></b></button>
+  <button data-tab="parties">Wedding parties</button>
   <button data-tab="all">All customers</button>
 </nav>
 <main id="view"><p class="sub">Loading…</p></main>
@@ -132,7 +148,8 @@
   const WORD = Object.fromEntries(STAGES);
   const CUSTOM_WEEKS = 6; // custom orders take about 6 weeks
   const STORE_PHONE = '403-278-2445';
-  let people = [], todayStr = '', tab = 'today', allFilter = 'all', allSearch = '';
+  let people = [], members = [], todayStr = '', tab = 'today', allFilter = 'all', allSearch = '';
+  const ROLES = ['Groom', 'Best man', 'Groomsman', 'Father of the groom', 'Father of the bride', 'Usher', 'Ring bearer', 'Other'];
 
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -246,6 +263,7 @@
       <p class="sub">Came in or asked, but haven't ordered yet. Closest weddings first. "Order custom by" is ${CUSTOM_WEEKS} weeks before the wedding.</p>
       ${fu.length ? `<div class="cards">${fu.map(followCard).join('')}</div>` : empty('Nobody to follow up with right now.')}</section>`;
     if (tab === 'all') v.innerHTML = allView();
+    if (tab === 'parties') v.innerHTML = partiesView();
   }
   function setBadge(id, n) { const b = $('#' + id); b.hidden = !n; b.textContent = n; }
 
@@ -284,15 +302,111 @@
           <td><span class="status ${p.status}">${esc(WORD[p.status] || p.status)}</span></td></tr>`).join('')}</table>` : empty('Nobody matches that.')}</section>`;
   }
 
+  /* ── wedding party sheet ── */
+  const partyOf = (id) => members.filter((m) => m.customer_id === id);
+  const TICKS = [['ordered', 'Ordered'], ['fitted', 'Fitted'], ['paid', 'Paid'], ['picked_up', 'Picked up']];
+  function partyProgress(list) {
+    return `<div class="progress">${TICKS.map(([k, l]) => { const n = list.filter((m) => +m[k]).length; return `<div><b>${n} of ${list.length}</b> ${l.toLowerCase()}<div class="bar"><i style="width:${list.length ? Math.round(100 * n / list.length) : 0}%"></i></div></div>`; }).join('')}</div>`;
+  }
+  function weeksTo(s) {
+    const w = parse(s); if (!w) return '';
+    const d = Math.round((w - parse(todayStr)) / 86400000);
+    if (d < 0) return 'wedding has passed';
+    if (d < 14) return `in ${d} day${d === 1 ? '' : 's'}`;
+    if (d < 120) return `in ${Math.round(d / 7)} weeks`;
+    return `in ${Math.round(d / 30.4)} months`;
+  }
+  function partiesView() {
+    const withSheet = [...new Set(members.map((m) => m.customer_id))].map((id) => people.find((p) => p.id === id)).filter(Boolean);
+    const candidates = people.filter((p) => !withSheet.includes(p) && p.type === 'Wedding' && p.party_size > 1 && !['cancelled', 'picked_up'].includes(p.status) && weddingAhead(p));
+    const byDate = (a, b) => { const wa = parse(a.wedding_date), wb = parse(b.wedding_date); if (wa && wb) return wa - wb; if (wa) return -1; if (wb) return 1; return (b.requested || '').localeCompare(a.requested || ''); };
+    const upcoming = withSheet.filter(weddingAhead).sort(byDate), past = withSheet.filter((p) => !weddingAhead(p)).sort(byDate).reverse();
+    const card = (p) => {
+      const list = partyOf(p.id), by = orderBy(p);
+      return `<div class="card">${nameBtn(p)} ${typeTag(p)}
+        <div class="meta">${p.wedding_date ? `Wedding ${esc(fmtWedding(p.wedding_date))} · ${esc(weeksTo(p.wedding_date))}` : 'Wedding date not set'} · ${list.length} ${list.length === 1 ? 'person' : 'people'} on the sheet</div>
+        ${partyProgress(list)}${by && list.some((m) => +m.custom && !+m.ordered) ? `<div class="due">Order custom by ${esc(fmtShort(dayKey(by)))}</div>` : ''}
+        <div class="row"><button class="btn solid" data-party="${p.id}">Open the sheet</button></div></div>`;
+    };
+    return `<section><h2>Wedding parties</h2>
+      <p class="sub">One sheet per wedding: who's in the party, their sizes and colour, and what's ordered, fitted, paid and picked up. To start one, open a wedding customer and tap <b>Start a wedding party sheet</b>.</p>
+      ${upcoming.length ? `<div class="cards">${upcoming.map(card).join('')}</div>` : empty('No party sheets yet.')}</section>
+      ${candidates.length ? `<section><h2>Parties without a sheet</h2><p class="sub">Wedding customers with more than one person in the party.</p>
+        <div class="cards">${candidates.sort(byDate).map((p) => `<div class="card">${nameBtn(p)} ${typeTag(p)}<div class="meta">${p.wedding_date ? `Wedding ${esc(fmtWedding(p.wedding_date))} · ` : ''}${esc(WORD[p.status])}</div>
+          <div class="row"><button class="btn" data-party="${p.id}">Start the sheet</button></div></div>`).join('')}</div></section>` : ''}
+      ${past.length ? `<section><h2>Past weddings</h2><div class="cards">${past.map(card).join('')}</div></section>` : ''}`;
+  }
+  async function openParty(id) {
+    const p = people.find((x) => x.id === id); if (!p) return;
+    if (!partyOf(id).length) {
+      // New sheet: the customer as the groom, plus a blank row for everyone else in the party.
+      const rows = [{ name: p.name, role: 'Groom', phone: p.phone, custom: +p.custom }];
+      for (let i = 1; i < Math.min(p.party_size || 1, 15); i++) rows.push({ role: 'Groomsman' });
+      for (const r of rows) { const res = await call(`/customers/api/customers/${id}/members`, r); if (res) members.push(res.member); }
+    }
+    renderParty(id);
+    $('#shade').classList.add('open');
+    $('#shade').dataset.id = id;
+  }
+  function renderParty(id) {
+    const p = people.find((x) => x.id === id), list = partyOf(id);
+    const by = orderBy(p);
+    $('#panel').className = 'panel wide';
+    $('#panel').innerHTML = `<button class="btn small close" data-close>Close</button>
+      <h3>Wedding party: ${esc(p.name)}</h3>
+      <div class="meta">${p.wedding_date ? `Wedding ${esc(fmtWedding(p.wedding_date))} · ${esc(weeksTo(p.wedding_date))}` : 'No wedding date yet (add it on the customer card)'}${by ? ` · order custom by ${esc(fmtShort(dayKey(by)))}` : ''}${p.phone ? ' · ' + esc(p.phone) : ''}</div>
+      ${partyProgress(list)}
+      <p class="sub" style="margin-top:14px">Type straight into the boxes; each one saves on its own. Tick the boxes as things happen.</p>
+      <div style="overflow-x:auto"><table class="sheet">
+        <tr><th style="min-width:170px">Name</th><th style="min-width:175px">Role</th><th style="min-width:140px">Phone</th><th style="min-width:90px">Jacket</th><th style="min-width:100px">Pant</th><th style="min-width:100px">Shirt</th><th style="min-width:110px">Colour</th>
+          <th class="tick">Custom</th>${TICKS.map(([, l]) => `<th class="tick">${l}</th>`).join('')}<th></th></tr>
+        ${list.map((m) => `<tr data-member="${m.id}" class="${+m.picked_up ? 'done' : ''}">
+          <td><input type="text" data-f="name" value="${esc(m.name)}" placeholder="Name"></td>
+          <td><select data-f="role">${ROLES.map((r) => `<option ${m.role === r ? 'selected' : ''}>${r}</option>`).join('')}${ROLES.includes(m.role) ? '' : `<option selected>${esc(m.role)}</option>`}</select></td>
+          <td><input type="text" data-f="phone" value="${esc(m.phone)}" placeholder="Phone"></td>
+          <td><input type="text" data-f="jacket" value="${esc(m.jacket)}" placeholder="42R"></td>
+          <td><input type="text" data-f="pant" value="${esc(m.pant)}" placeholder="34 x 32"></td>
+          <td><input type="text" data-f="shirt" value="${esc(m.shirt)}" placeholder="16.5 / 34"></td>
+          <td><input type="text" data-f="colour" value="${esc(m.colour)}" placeholder="Navy"></td>
+          <td class="tick"><input type="checkbox" data-f="custom" ${+m.custom ? 'checked' : ''} aria-label="Custom"></td>
+          ${TICKS.map(([k, l]) => `<td class="tick"><input type="checkbox" data-f="${k}" ${+m[k] ? 'checked' : ''} aria-label="${l}"></td>`).join('')}
+          <td><button class="rm" data-rmmember="${m.id}">Remove</button></td></tr>`).join('')}
+      </table></div>
+      <div class="row" style="margin-top:18px"><button class="btn" data-addmember="${id}">+ Add a person</button>
+        <button class="btn" data-copycolour="${id}" title="Fill the first colour into every empty colour box">Same colour for everyone</button>
+        <button class="btn" data-printparty="${id}">Print this sheet</button>
+        <button class="btn" data-open="${id}">Customer card</button></div>`;
+  }
+  async function saveMember(mid, fields) {
+    const r = await call(`/customers/api/members/${mid}`, fields);
+    if (!r) return false;
+    const i = members.findIndex((m) => m.id === mid);
+    if (i >= 0) members[i] = r.member;
+    return true;
+  }
+  function printParty(id) {
+    const p = people.find((x) => x.id === id), list = partyOf(id);
+    const box = (v) => `<span class="box">${+v ? '✓' : ''}</span>`;
+    $('#print').innerHTML = `<h1>Wedding party: ${esc(p.name)}</h1>
+      <p>${p.wedding_date ? `Wedding ${esc(fmtWedding(p.wedding_date))}` : ''}${p.phone ? ' · ' + esc(p.phone) : ''}${p.email ? ' · ' + esc(p.email) : ''}</p>
+      <table><tr><th>Name</th><th>Role</th><th>Phone</th><th>Jacket</th><th>Pant</th><th>Shirt</th><th>Colour</th><th>Custom</th><th>Ordered</th><th>Fitted</th><th>Paid</th><th>Picked up</th></tr>
+      ${list.map((m) => `<tr><td>${esc(m.name)}</td><td>${esc(m.role)}</td><td>${esc(m.phone)}</td><td>${esc(m.jacket)}</td><td>${esc(m.pant)}</td><td>${esc(m.shirt)}</td><td>${esc(m.colour)}</td>
+        <td>${box(m.custom)}</td><td>${box(m.ordered)}</td><td>${box(m.fitted)}</td><td>${box(m.paid)}</td><td>${box(m.picked_up)}</td></tr>`).join('')}</table>
+      <p style="margin-top:14pt">Printed ${esc(new Date().toLocaleDateString('en-CA', { month: 'long', day: 'numeric', year: 'numeric' }))}</p>`;
+    window.print();
+  }
+
   /* ── customer panel ── */
   async function openPanel(id, focus) {
     const p = people.find((x) => x.id === id); if (!p) return;
     const appt = (p.appointment_at || '').replace(' ', 'T');
     const [ad, at] = appt.includes('T') ? appt.split('T') : [appt, ''];
+    $('#panel').className = 'panel';
     $('#panel').innerHTML = `<button class="btn small close" data-close>Close</button>
       <h3>${esc(p.name)}</h3><div class="meta">${typeTag(p)} ${p.source === 'website' ? 'Booked on the website' : p.source === 'import' ? 'From the appointments inbox' : 'Added by hand'} · first asked ${esc(fmtShort(p.requested))}</div>
       <div class="stagebtns">${STAGES.map(([s, l]) => `<button class="${p.status === s ? 'on' : ''}" data-setstage="${s}">${l}</button>`).join('')}</div>
-      <div class="row">${contactBtns(p, ['came_in', 'waiting', 'missed'].includes(p.status) ? 'follow' : 'reply')}</div>
+      <div class="row">${contactBtns(p, ['came_in', 'waiting', 'missed'].includes(p.status) ? 'follow' : 'reply')}
+        ${p.type === 'Wedding' || p.party_size > 1 ? `<button class="btn" data-party="${p.id}">${partyOf(p.id).length ? `Wedding party sheet (${partyOf(p.id).length})` : 'Start a wedding party sheet'}</button>` : ''}</div>
       <div class="callbox" id="callbox" ${focus === 'call' ? '' : 'hidden'}>
         <div class="num">${esc(p.phone)}</div>
         <div class="row" style="margin-top:10px"><button class="btn small" data-quicknote="Called, talked to them">Talked to them</button>
@@ -326,7 +440,7 @@
     if (!r) return;
     $('#hist').innerHTML = r.activity.length ? r.activity.map((a) => `<div><b>${esc(fmtShort(a.at.slice(0, 10)))}</b> · ${esc(a.what)}</div>`).join('') : 'No history yet.';
   }
-  function closePanel() { $('#shade').classList.remove('open'); }
+  function closePanel() { $('#shade').classList.remove('open'); render(); }
 
   /* ── talking to the server ── */
   async function call(url, body) {
@@ -340,6 +454,7 @@
     const r = await call('/customers/api/customers');
     if (!r) return;
     people = r.customers;
+    members = r.members || [];
     render();
   }
   async function update(id, fields, msg) {
@@ -355,6 +470,7 @@
 
   /* ── add a customer ── */
   function openAdd() {
+    $('#panel').className = 'panel';
     $('#panel').innerHTML = `<button class="btn small close" data-close>Close</button><h3>Add a customer</h3>
       <p class="sub">For walk-ins and phone bookings. Only the name is needed.</p>
       <form id="addForm" class="grid2">
@@ -394,6 +510,27 @@
     if (t.dataset.tabGo) { $(`#tabs [data-tab=${t.dataset.tabGo}]`).click(); return; }
     if (t.dataset.filter) { allFilter = t.dataset.filter; tab = 'all'; document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === 'all')); render(); return; }
     if (t.dataset.open) { openPanel(+t.dataset.open); return; }
+    if (t.dataset.party) { openParty(+t.dataset.party); return; }
+    if (t.dataset.addmember) {
+      const id = +t.dataset.addmember;
+      const r = await call(`/customers/api/customers/${id}/members`, { role: 'Groomsman' });
+      if (r) { members.push(r.member); renderParty(id); const rows = document.querySelectorAll('.sheet tr[data-member]'); rows[rows.length - 1]?.querySelector('input')?.focus(); }
+      return;
+    }
+    if (t.dataset.rmmember) {
+      const mid = +t.dataset.rmmember; const m = members.find((x) => x.id === mid);
+      if (!confirm(`Take ${m?.name || 'this person'} off the sheet?`)) return;
+      if (await call(`/customers/api/members/${mid}/remove`, {})) { members = members.filter((x) => x.id !== mid); renderParty(m.customer_id); toast('Removed'); }
+      return;
+    }
+    if (t.dataset.copycolour) {
+      const id = +t.dataset.copycolour; const list = partyOf(id); const c = list.find((m) => m.colour)?.colour;
+      if (!c) { toast('Type a colour in one row first'); return; }
+      for (const m of list.filter((x) => !x.colour)) await saveMember(m.id, { colour: c });
+      renderParty(id); toast(`Everyone set to ${c}`);
+      return;
+    }
+    if (t.dataset.printparty) { printParty(+t.dataset.printparty); return; }
     if (t.dataset.call) { openPanel(+t.dataset.call, 'call'); return; }
     if (t.dataset.settime) { openPanel(+t.dataset.settime, 'time'); return; }
     if (t.dataset.close !== undefined) { closePanel(); return; }
@@ -403,6 +540,15 @@
     if (t.dataset.setstage) { const id = +$('#shade').dataset.id; const c = await update(id, { status: t.dataset.setstage }, `Moved to ${WORD[t.dataset.setstage]}`); if (c) openPanel(id); return; }
     if (t.dataset.quicknote) { const id = +$('#shade').dataset.id; if (await call(`/customers/api/customers/${id}/note`, { text: t.dataset.quicknote })) { toast('Noted'); loadHistory(id); } return; }
     if (t.id === 'noteAdd') { const id = +$('#shade').dataset.id; const text = $('#noteText').value; if (text.trim() && await call(`/customers/api/customers/${id}/note`, { text })) { $('#noteText').value = ''; loadHistory(id); } return; }
+  });
+  document.addEventListener('change', async (e) => {
+    const el = e.target; const row = el.closest('tr[data-member]'); if (!row || !el.dataset.f) return;
+    const mid = +row.dataset.member, f = el.dataset.f;
+    const value = el.type === 'checkbox' ? el.checked : el.value;
+    if (await saveMember(mid, { [f]: value })) {
+      if (el.type === 'checkbox') { const m = members.find((x) => x.id === mid); renderParty(m.customer_id); }
+      else { el.style.borderColor = 'var(--green)'; setTimeout(() => (el.style.borderColor = ''), 1200); }
+    }
   });
   document.addEventListener('submit', async (e) => {
     e.preventDefault();

@@ -106,7 +106,8 @@ async function api(request, db, path, url) {
     // GET /customers/api/customers
     if (path === '/customers' && request.method === 'GET') {
       const { results } = await db.prepare(`SELECT * FROM customers WHERE status != 'removed' ORDER BY requested DESC, id DESC`).all();
-      return json({ ok: true, today: calgaryToday(), customers: results });
+      const members = (await db.prepare(`SELECT * FROM party_members ORDER BY customer_id, CASE role WHEN 'Groom' THEN 0 WHEN 'Best man' THEN 1 ELSE 2 END, id`).all()).results;
+      return json({ ok: true, today: calgaryToday(), customers: results, members });
     }
     // POST /customers/api/customers  (add a walk-in or phone booking)
     if (path === '/customers' && request.method === 'POST') {
@@ -145,6 +146,43 @@ async function api(request, db, path, url) {
       await db.prepare(`INSERT INTO activity (customer_id, what) SELECT id, 'Imported from the appointments inbox' FROM customers WHERE source = 'import'`).run();
       return json({ ok: true, imported: stmts.length });
     }
+    // Wedding party sheet
+    // POST /customers/api/customers/:id/members  add a person to the party
+    const pm = /^\/customers\/(\d+)\/members$/.exec(path);
+    if (pm && request.method === 'POST') {
+      const id = Number(pm[1]);
+      const owner = await db.prepare(`SELECT id, name FROM customers WHERE id = ?`).bind(id).first();
+      if (!owner) return json({ ok: false, error: 'Not found.' }, 404);
+      const m = cleanMember(await request.json());
+      const res = await db.prepare(`INSERT INTO party_members (customer_id, name, role, phone, jacket, pant, shirt, colour, custom) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(id, m.name || '', m.role || 'Groomsman', m.phone || '', m.jacket || '', m.pant || '', m.shirt || '', m.colour || '', m.custom || 0).run();
+      await logActivity(db, id, `Party sheet: added ${m.name || 'a ' + (m.role || 'groomsman').toLowerCase()}`);
+      const member = await db.prepare(`SELECT * FROM party_members WHERE id = ?`).bind(res.meta.last_row_id).first();
+      return json({ ok: true, member });
+    }
+    // POST /customers/api/members/:mid          update one person
+    // POST /customers/api/members/:mid/remove   take them off the sheet
+    const mm = /^\/members\/(\d+)(\/remove)?$/.exec(path);
+    if (mm && request.method === 'POST') {
+      const mid = Number(mm[1]);
+      const before = await db.prepare(`SELECT * FROM party_members WHERE id = ?`).bind(mid).first();
+      if (!before) return json({ ok: false, error: 'Not found.' }, 404);
+      if (mm[2]) {
+        await db.prepare(`DELETE FROM party_members WHERE id = ?`).bind(mid).run();
+        await logActivity(db, before.customer_id, `Party sheet: removed ${before.name || before.role}`);
+        return json({ ok: true });
+      }
+      const m = cleanMember(await request.json());
+      const keys = Object.keys(m);
+      if (keys.length) {
+        await db.prepare(`UPDATE party_members SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`).bind(...keys.map((k) => m[k]), mid).run();
+        for (const k of ['ordered', 'fitted', 'paid', 'picked_up']) {
+          if (k in m && m[k] && !before[k]) await logActivity(db, before.customer_id, `Party sheet: ${m.name || before.name || before.role} ${MEMBER_WORDS[k]}`);
+        }
+      }
+      const member = await db.prepare(`SELECT * FROM party_members WHERE id = ?`).bind(mid).first();
+      return json({ ok: true, member });
+    }
     const m = /^\/customers\/(\d+)(\/activity|\/note)?$/.exec(path);
     if (m) {
       const id = Number(m[1]);
@@ -181,6 +219,18 @@ async function api(request, db, path, url) {
     console.error('Customers API error:', err);
     return json({ ok: false, error: 'Something went wrong.' }, 500);
   }
+}
+
+const MEMBER_FIELDS = ['name', 'role', 'phone', 'jacket', 'pant', 'shirt', 'colour', 'notes', 'custom', 'ordered', 'fitted', 'paid', 'picked_up'];
+const MEMBER_WORDS = { ordered: 'ordered', fitted: 'fitted', paid: 'paid', picked_up: 'picked up' };
+
+function cleanMember(body) {
+  const out = {};
+  for (const k of MEMBER_FIELDS) {
+    if (!(k in body)) continue;
+    out[k] = ['custom', 'ordered', 'fitted', 'paid', 'picked_up'].includes(k) ? (body[k] ? 1 : 0) : String(body[k] ?? '').trim().slice(0, k === 'notes' ? 1000 : 120);
+  }
+  return out;
 }
 
 function clean(body) {
