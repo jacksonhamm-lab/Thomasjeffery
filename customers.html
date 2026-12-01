@@ -101,6 +101,12 @@
   .hist div { padding: 7px 0; border-bottom: 1px solid var(--line); }
   .hist b { color: var(--navy); font-weight: 400; }
   .saved { color: var(--green); font-size: .9rem; margin-left: 10px; }
+  .banner { display: flex; gap: 18px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: var(--amberbg); border: 2px solid #E2C7A0; border-radius: 16px; padding: 18px 22px; margin-bottom: 30px; }
+  .banner b { font-weight: 400; font-size: 1.15rem; }
+  .catch { background: var(--paper); border: 2px solid var(--line); border-radius: 14px; padding: 16px 20px; margin-bottom: 12px; display: grid; grid-template-columns: minmax(260px, 1fr) auto; gap: 10px 20px; align-items: center; }
+  .catch .acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .catch .acts .btn { min-height: 46px; padding: 8px 14px; font-size: .9rem; }
+  @media (max-width: 1000px) { .catch { grid-template-columns: 1fr; } .catch .acts { justify-content: flex-start; } }
   .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--navy); color: var(--cream); padding: 14px 24px; border-radius: 12px; display: none; z-index: 20; }
   #print { display: none; }
   @media print {
@@ -184,6 +190,14 @@
     const t = parse(todayStr);
     return d >= t && d < addDays(t, 8);
   }).sort((a, b) => apptDate(a) - apptDate(b));
+  /* Past appointments still marked Booked: the import couldn't know what happened, Tim does. */
+  const skipped = new Set();
+  const catchUp = () => people.filter((p) => {
+    if (p.status !== 'booked' || skipped.has(p.id)) return false;
+    const d = apptDate(p), t = parse(todayStr);
+    if (d) return d < t;
+    return (p.requested || '') < dayKey(addDays(t, -14));   // vague time like "late August": go by when they asked
+  }).sort((a, b) => (apptDate(b) || parse(b.requested)) - (apptDate(a) || parse(a.requested)));
   const orderBy = (p) => { const w = parse(p.wedding_date); if (!w) return null; const d = addDays(w, -CUSTOM_WEEKS * 7); return d >= parse(todayStr) ? d : null; };
   const FOLLOW_STAGES = ['came_in', 'quote', 'waiting', 'missed', 'fitted'];
   const GAP = { came_in: 14, quote: 14, waiting: 7, missed: 2 };
@@ -192,7 +206,7 @@
   function dueOf(p) {
     if (!FOLLOW_STAGES.includes(p.status) || !weddingAhead(p)) return null;
     const today = parse(todayStr);
-    if (p.status === 'fitted') { const by = orderBy(p); if (!by) return null; const warn = addDays(by, -14); return warn < today ? today : warn; }
+    if (p.status === 'fitted' || p.follow_up_on === 'none') { const by = orderBy(p); if (!by) return null; const warn = addDays(by, -14); return warn < today ? today : warn; }
     let due = p.follow_up_on ? parse(p.follow_up_on) : null;
     if (!due) {
       const base = parse(p.status === 'waiting' ? p.requested : (p.appointment_at || p.requested));
@@ -304,13 +318,32 @@
       ${fu.length ? `<div class="cards">${fu.map(followCard).join('')}</div>` : empty('Nobody to follow up with right now.')}</section>`;
     if (tab === 'all') v.innerHTML = allView();
     if (tab === 'parties') v.innerHTML = partiesView();
+    if (tab === 'catchup') v.innerHTML = catchUpView();
+  }
+  function catchUpView() {
+    const list = catchUp();
+    const row = (p) => `<div class="catch"><div>${nameBtn(p)} ${typeTag(p)}
+        <div class="meta">${p.appointment_at ? esc(fmtWhen(p.appointment_at)) : esc(p.appointment_note || 'asked ' + fmtShort(p.requested))}${p.phone ? ' · ' + esc(p.phone) : ''}</div>
+        ${p.service || p.notes ? `<div class="what">${esc([p.service, p.notes].filter(Boolean).join('. ').slice(0, 170))}</div>` : ''}</div>
+      <div class="acts"><button class="btn" data-stage="${p.id}:missed">Didn't come in</button>
+        <button class="btn" data-stage="${p.id}:came_in">Came in, didn't buy</button>
+        ${p.type === 'Wedding' ? `<button class="btn" data-stage="${p.id}:quote">Quote given</button>` : ''}
+        <button class="btn" data-stage="${p.id}:ordered">Ordered</button>
+        <button class="btn green" data-stage="${p.id}:picked_up">Picked up / all done</button>
+        <button class="btn small" data-skip="${p.id}" title="Leave as Booked for now">Not sure</button></div></div>`;
+    return `<section><h2>Catch up: past appointments</h2>
+      <p class="sub">These still say Booked, but the appointment date has passed. Tap what happened. Most recent first. ${list.length} left.</p>
+      <div class="row" style="margin:0 0 18px"><button class="btn" data-printcatch>Print this as a checklist</button><button class="btn" data-tab-go="today">Back to Today</button></div>
+      ${list.length ? list.map(row).join('') : empty('All caught up. Every past appointment has a stage.')}</section>`;
   }
   function setBadge(id, n) { const b = $('#' + id); b.hidden = !n; b.textContent = n; }
 
   function todayView(nr, due) {
     const count = (s) => people.filter((p) => p.status === s).length;
     const ask = askCameIn(), wk = thisWeek();
-    return `<div class="stages">
+    const cu = catchUp().length;
+    return `${cu ? `<div class="banner"><div><b>${cu} past appointment${cu === 1 ? '' : 's'} still say Booked.</b><div class="meta">The old emails don't say who came in. Go through them once with Tim: one tap each.</div></div>
+        <button class="btn solid" data-catchup>Catch up now</button></div>` : ''}<div class="stages">
         ${[['booked', 'Booked'], ['came_in', 'Came in'], ['quote', 'Quote given'], ['ordered', 'Ordered'], ['picked_up', 'Picked up']].map(([s, l]) => `<button class="stage" data-filter="${s}"><div class="n">${count(s)}</div><div class="l">${l}</div></button>`).join('')}
         <button class="stage warn" data-filter="waiting"><div class="n">${count('waiting')}</div><div class="l">Waiting on them</div></button>
         <button class="stage warn" data-filter="new"><div class="n">${nr.length}</div><div class="l">Waiting on us</div></button>
@@ -319,7 +352,7 @@
         <p class="sub">New website bookings that haven't had a reply. Email and Call open with everything filled in.</p>
         ${nr.length ? `<div class="cards">${nr.slice(0, 4).map(replyCard).join('')}</div>${nr.length > 4 ? `<p class="sub" style="margin-top:12px"><button class="btn small" data-tab-go="reply">See all ${nr.length}</button></p>` : ''}` : empty('All caught up. Nobody is waiting on a reply.')}
       </section>
-      ${ask.length ? `<section><h2>Did they come in?</h2><p class="sub">Recent appointments. One tap each, and the lists sort themselves.</p>
+      ${ask.length && !cu ? `<section><h2>Did they come in?</h2><p class="sub">Recent appointments. One tap each, and the lists sort themselves.</p>
         <div class="cards">${ask.map(cameInCard).join('')}</div></section>` : ''}
       <section><h2>This week</h2><p class="sub">Today and the next 7 days.</p>${weekTable(wk)}</section>
       <section><h2>Follow up today</h2><p class="sub">People due a call or an email. "Done" logs it and brings them back in two weeks.</p>
@@ -436,6 +469,16 @@
     window.print();
   }
 
+  function printCatchUp() {
+    const list = catchUp();
+    const box = '<span class="box"></span>';
+    $('#print').innerHTML = `<h1>Past appointments: what happened?</h1><p>Tick one box per person.</p>
+      <table><tr><th>Name</th><th>Appointment</th><th>For</th><th>Didn't come</th><th>Came, no sale</th><th>Quote given</th><th>Ordered</th><th>Picked up</th></tr>
+      ${list.map((p) => `<tr><td>${esc(p.name)}<br><small>${esc(p.phone)}</small></td><td>${esc(p.appointment_at ? fmtWhen(p.appointment_at) : p.appointment_note || fmtShort(p.requested))}</td><td>${esc([p.type, p.service].filter(Boolean).join(', '))}</td>
+        <td>${box}</td><td>${box}</td><td>${p.type === 'Wedding' ? box : ''}</td><td>${box}</td><td>${box}</td></tr>`).join('')}</table>`;
+    window.print();
+  }
+
   /* ── customer panel ── */
   async function openPanel(id, focus) {
     const p = people.find((x) => x.id === id); if (!p) return;
@@ -463,7 +506,7 @@
         <div class="field"><label>Looking for</label><input name="service" value="${esc(p.service)}"></div>
         <div class="field"><label>Wedding date</label><input name="wedding_date" type="date" value="${esc(/^\d{4}-\d{2}-\d{2}$/.test(p.wedding_date) ? p.wedding_date : '')}" placeholder="${esc(p.wedding_date)}">${/^\d{4}-\d{2}$/.test(p.wedding_date) ? `<div class="meta">On file: ${esc(fmtWedding(p.wedding_date))}</div>` : ''}</div>
         <div class="field"><label>People in the party</label><input name="party_size" type="number" min="0" max="40" value="${p.party_size || ''}"></div>
-        <div class="field"><label>Next follow-up</label><input name="follow_up_on" type="date" value="${esc(p.follow_up_on || (dueOf(p) ? dayKey(dueOf(p)) : ''))}"></div>
+        <div class="field"><label>Next follow-up</label><input name="follow_up_on" type="date" value="${esc(p.follow_up_on && p.follow_up_on !== 'none' ? p.follow_up_on : (dueOf(p) ? dayKey(dueOf(p)) : ''))}"></div>
         <div class="field"><label>Emails</label><label style="text-transform:none;letter-spacing:0;font-size:1rem;color:var(--navy);margin-top:10px"><input type="checkbox" name="optin" ${+p.optin ? 'checked' : ''} style="width:auto;vertical-align:middle;margin-right:8px">Said yes to emails${p.optin_at ? ` <span class="meta">(${esc(fmtShort(p.optin_at.slice(0, 10)))})</span>` : ''}</label></div>
         <div class="field full"><label><input type="checkbox" name="custom" ${+p.custom ? 'checked' : ''} style="width:auto;vertical-align:middle;margin-right:8px">Custom (made to measure)</label></div>
         <div class="field full"><label>Notes</label><textarea name="notes">${esc(p.notes)}</textarea></div>
@@ -555,6 +598,9 @@
     if (t.dataset.filter) { allFilter = t.dataset.filter; tab = 'all'; document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === 'all')); render(); return; }
     if (t.dataset.open) { openPanel(+t.dataset.open); return; }
     if (t.dataset.party) { openParty(+t.dataset.party); return; }
+    if (t.dataset.catchup !== undefined) { tab = 'catchup'; document.querySelectorAll('#tabs button').forEach((b) => b.classList.remove('on')); render(); window.scrollTo(0, 0); return; }
+    if (t.dataset.skip) { skipped.add(+t.dataset.skip); render(); return; }
+    if (t.dataset.printcatch !== undefined) { printCatchUp(); return; }
     if (t.dataset.snooze) {
       const [id, days, done] = t.dataset.snooze.split(':');
       const when = dayKey(addDays(parse(localToday()), +days));
@@ -587,7 +633,17 @@
     if (t.dataset.close !== undefined) { closePanel(); return; }
     if (t.dataset.add !== undefined || t.id === 'addBtn') { openAdd(); return; }
     if (t.id === 'printBtn') { printToday(); return; }
-    if (t.dataset.stage) { const [id, s] = t.dataset.stage.split(':'); await update(+id, { status: s }, `${people.find((p) => p.id === +id)?.name}: ${WORD[s]}`); return; }
+    if (t.dataset.stage) {
+      const [id, s] = t.dataset.stage.split(':');
+      const p = people.find((x) => x.id === +id);
+      const fields = { status: s };
+      if (tab === 'catchup') {   // old visits: no routine reminder (a custom-order deadline still counts)
+        const d = apptDate(p) || parse(p.requested);
+        if (d && d < addDays(parse(todayStr), -30)) fields.follow_up_on = 'none';
+      }
+      await update(+id, fields, `${p?.name}: ${WORD[s]}`);
+      return;
+    }
     if (t.dataset.setstage) { const id = +$('#shade').dataset.id; const c = await update(id, { status: t.dataset.setstage }, `Moved to ${WORD[t.dataset.setstage]}`); if (c) openPanel(id); return; }
     if (t.dataset.quicknote) { const id = +$('#shade').dataset.id; if (await call(`/customers/api/customers/${id}/note`, { text: t.dataset.quicknote })) { toast('Noted'); loadHistory(id); } return; }
     if (t.id === 'noteAdd') { const id = +$('#shade').dataset.id; const text = $('#noteText').value; if (text.trim() && await call(`/customers/api/customers/${id}/note`, { text })) { $('#noteText').value = ''; loadHistory(id); } return; }
@@ -610,7 +666,7 @@
       const appointment_at = whenOf(f);
       const fields = { name: f.name.value, contact: f.contact.value, phone: f.phone.value, email: f.email.value, type: f.type.value, service: f.service.value,
         party_size: f.party_size.value, custom: f.custom.checked, notes: f.notes.value, appointment_at, optin: f.optin.checked };
-      const shownDue = p.follow_up_on || (dueOf(p) ? dayKey(dueOf(p)) : '');
+      const shownDue = p.follow_up_on && p.follow_up_on !== 'none' ? p.follow_up_on : (dueOf(p) ? dayKey(dueOf(p)) : '');
       if (f.follow_up_on.value !== shownDue) fields.follow_up_on = f.follow_up_on.value;
       if (f.optin.checked && !+p.optin && !p.email) { toast('Add their email first'); return; }
       if (f.wedding_date.value) fields.wedding_date = f.wedding_date.value;

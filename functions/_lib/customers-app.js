@@ -251,7 +251,7 @@ function clean(body) {
     if (k === 'custom' || k === 'optin') v = v ? 1 : 0;
     else if (k === 'party_size') v = Math.max(0, Math.min(40, parseInt(v, 10) || 0));
     else if (k === 'status') { if (!STATUSES.includes(v)) continue; }
-    else if (k === 'follow_up_on') { v = /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : ''; }
+    else if (k === 'follow_up_on') { v = /^\d{4}-\d{2}-\d{2}$/.test(String(v)) || v === 'none' ? String(v) : ''; }
     else v = String(v ?? '').trim().slice(0, k === 'notes' ? 4000 : 300);
     if (k === 'email') v = v.toLowerCase();
     out[k] = v;
