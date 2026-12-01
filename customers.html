@@ -444,7 +444,9 @@
 
   /* ── talking to the server ── */
   async function call(url, body) {
-    const res = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+    let res;
+    try { res = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}); }
+    catch (err) { toast('Can’t reach the internet right now. Nothing was saved; try again in a minute.'); return null; }
     if (res.status === 401) { location.reload(); return null; }
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) { toast(data.error || 'That didn’t save. Try again.'); return null; }
