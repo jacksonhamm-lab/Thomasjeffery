@@ -17,6 +17,7 @@
 
 import { checkSubmission } from '../_lib/spam.js';
 import { saveBooking } from '../_lib/customers-db.js';
+import { mailchimpUpsert, customerTags } from '../_lib/mailchimp.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -41,6 +42,8 @@ export async function onRequestPost(context) {
       weddingDate: /^\d{4}-\d{2}-\d{2}$/.test(form.get('weddingDate') || '') ? form.get('weddingDate') : '',
       role: String(form.get('role') || '').slice(0, 40),
       partySize: Math.max(0, Math.min(40, parseInt(form.get('partySize'), 10) || 0)),
+      // Unticked by default. Only a tick puts them on the email list (CASL).
+      optin: form.get('optin') === 'yes',
     };
 
     if (!data.firstName || !data.email) {
@@ -57,6 +60,11 @@ export async function onRequestPost(context) {
     // Save to the customer list in the background (real bookings only, after the spam check).
     if (env.CUSTOMERS_DB) {
       context.waitUntil(saveBooking(env.CUSTOMERS_DB, data).catch((err) => console.error('Customer list save failed:', err)));
+    }
+    // Ticked the email box: add to Mailchimp, tagged by appointment type and wedding month.
+    if (data.optin) {
+      const tags = customerTags({ type: capitalize(data.service === 'booking' ? '' : data.service), wedding_date: data.weddingDate });
+      context.waitUntil(mailchimpUpsert(env, { email: data.email, firstName: data.firstName, lastName: data.lastName, tags }).catch((err) => console.error('Mailchimp failed:', err)));
     }
 
     const to = env.BOOKING_TO || 'appointments@thomasjeffery.ca';
@@ -144,6 +152,7 @@ function renderHtml(d) {
             ${row('Booking As', d.role)}
             ${row('People Needing Suits', d.partySize ? (d.partySize > 10 ? 'More than 10' : String(d.partySize)) : '')}
             ${row('Notes', d.notes)}
+            ${row('Emails', d.optin ? 'Yes, ticked the box for style ideas and offers' : '')}
           </table>
           <p style="margin:32px 0 0 0;padding-top:24px;border-top:1px solid #E5E5E5;font-size:12px;color:#6B6B6B;line-height:1.6;">Reply directly to this email to reach ${escapeHtml(d.firstName) || 'the customer'}.</p>
         </td></tr>
@@ -169,6 +178,7 @@ function renderText(d) {
     d.role ? `Booking As: ${d.role}` : '',
     d.partySize ? `People Needing Suits: ${d.partySize > 10 ? 'More than 10' : d.partySize}` : '',
     d.notes ? `Notes: ${d.notes}` : '',
+    d.optin ? 'Emails: Yes, ticked the box for style ideas and offers' : '',
     '',
     `Reply directly to this email to reach ${d.firstName || 'the customer'}.`,
   ].filter(Boolean).join('\n');

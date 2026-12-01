@@ -11,7 +11,8 @@
  * Kept out of /api/ on purpose: the site's WAF rule allows 3 requests a minute on /api/*.
  */
 
-import { ensureSchema, STATUSES, calgaryToday } from './customers-db.js';
+import { ensureSchema, STATUSES, calgaryToday, followUpFor } from './customers-db.js';
+import { mailchimpUpsert, customerTags } from './mailchimp.js';
 
 const COOKIE = 'tj_customers';
 const MAX_AGE = 60 * 60 * 24 * 180;
@@ -36,7 +37,7 @@ export async function handleCustomers(context) {
   const signedIn = await checkCookie(request, env);
   if (path.startsWith('/customers/api/')) {
     if (!signedIn) return json({ ok: false, error: 'Signed out' }, 401);
-    return api(request, db, path.slice('/customers/api'.length), url);
+    return api(request, db, path.slice('/customers/api'.length), url, context);
   }
   if (!signedIn) return html(loginPage(url.searchParams.get('e')));
 
@@ -98,10 +99,10 @@ async function sameText(a, b) {
 
 /* ── Data API ────────────────────────────────────────────────────────────── */
 
-const EDITABLE = ['name', 'contact', 'email', 'phone', 'type', 'service', 'custom', 'status', 'appointment_at', 'appointment_note', 'wedding_date', 'party_size', 'notes'];
+const EDITABLE = ['name', 'contact', 'email', 'phone', 'type', 'service', 'custom', 'status', 'appointment_at', 'appointment_note', 'wedding_date', 'party_size', 'notes', 'follow_up_on', 'optin'];
 const STAGE_WORDS = { new: 'Needs a reply', waiting: 'Waiting on them', booked: 'Booked', came_in: 'Came in', ordered: 'Ordered', paid: 'Paid', picked_up: 'Picked up', cancelled: 'Cancelled', missed: 'No-show', removed: 'Removed' };
 
-async function api(request, db, path, url) {
+async function api(request, db, path, url, context) {
   try {
     // GET /customers/api/customers
     if (path === '/customers' && request.method === 'GET') {
@@ -116,10 +117,10 @@ async function api(request, db, path, url) {
       if (!c.name) return json({ ok: false, error: 'A name is needed.' }, 400);
       const status = c.status || (c.appointment_at ? 'booked' : 'came_in');
       const res = await db.prepare(
-        `INSERT INTO customers (name, email, phone, type, service, custom, requested, status, appointment_at, appointment_note, wedding_date, party_size, notes, source)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'added')`
+        `INSERT INTO customers (name, email, phone, type, service, custom, requested, status, appointment_at, appointment_note, wedding_date, party_size, notes, follow_up_on, source)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'added')`
       ).bind(c.name, c.email || '', c.phone || '', c.type || '', c.service || '', c.custom ? 1 : 0, calgaryToday(), status,
-        c.appointment_at || '', c.appointment_note || '', c.wedding_date || '', c.party_size || 0, c.notes || '').run();
+        c.appointment_at || '', c.appointment_note || '', c.wedding_date || '', c.party_size || 0, c.notes || '', followUpFor(status)).run();
       const id = res.meta.last_row_id;
       await logActivity(db, id, `Added by hand (${STAGE_WORDS[status]})`);
       return json({ ok: true, id });
@@ -202,6 +203,8 @@ async function api(request, db, path, url) {
         const before = await db.prepare(`SELECT * FROM customers WHERE id = ?`).bind(id).first();
         if (!before) return json({ ok: false, error: 'Not found.' }, 404);
         const c = clean(await request.json());
+        if (c.status && c.status !== before.status && !('follow_up_on' in c)) c.follow_up_on = followUpFor(c.status);
+        if ('optin' in c) { if (c.optin && !before.optin) c.optin_at = new Date().toISOString().slice(0, 19).replace('T', ' '); }
         const keys = Object.keys(c);
         if (!keys.length) return json({ ok: true });
         await db.prepare(`UPDATE customers SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`)
@@ -209,8 +212,15 @@ async function api(request, db, path, url) {
         const notes = [];
         if (c.status && c.status !== before.status) notes.push(`Moved to ${STAGE_WORDS[c.status] || c.status}`);
         if ('appointment_at' in c && c.appointment_at !== before.appointment_at && c.appointment_at) notes.push(`Appointment set for ${c.appointment_at.replace('T', ' ')}`);
+        if (c.optin && !before.optin) notes.push('Said yes to emails (recorded in store)');
+        if ('optin' in c && !c.optin && before.optin) notes.push('Emails: unticked (remove them in Mailchimp if they asked)');
         for (const n of notes) await logActivity(db, id, n);
         const after = await db.prepare(`SELECT * FROM customers WHERE id = ?`).bind(id).first();
+        // Keep Mailchimp in step for people who said yes: new yes, or a new wedding date / type.
+        if (after.optin && after.email && (!before.optin || before.wedding_date !== after.wedding_date || before.type !== after.type || before.email !== after.email)) {
+          const [firstName, ...rest] = after.name.split(' ');
+          context.waitUntil(mailchimpUpsert(context.env, { email: after.email, firstName, lastName: rest.join(' '), tags: customerTags(after) }).catch((e) => console.error('Mailchimp failed:', e)));
+        }
         return json({ ok: true, customer: after });
       }
     }
@@ -238,9 +248,10 @@ function clean(body) {
   for (const k of EDITABLE) {
     if (!(k in body)) continue;
     let v = body[k];
-    if (k === 'custom') v = v ? 1 : 0;
+    if (k === 'custom' || k === 'optin') v = v ? 1 : 0;
     else if (k === 'party_size') v = Math.max(0, Math.min(40, parseInt(v, 10) || 0));
     else if (k === 'status') { if (!STATUSES.includes(v)) continue; }
+    else if (k === 'follow_up_on') { v = /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : ''; }
     else v = String(v ?? '').trim().slice(0, k === 'notes' ? 4000 : 300);
     if (k === 'email') v = v.toLowerCase();
     out[k] = v;

@@ -184,13 +184,29 @@
     const t = parse(todayStr);
     return d >= t && d < addDays(t, 8);
   }).sort((a, b) => apptDate(a) - apptDate(b));
-  const followUps = () => people.filter((p) => ['came_in', 'waiting', 'missed'].includes(p.status) && weddingAhead(p))
-    .sort((a, b) => {
-      const wa = parse(a.wedding_date), wb = parse(b.wedding_date);
-      if (wa && wb) return wa - wb; if (wa) return -1; if (wb) return 1;
-      return (b.requested || '').localeCompare(a.requested || '');
-    });
   const orderBy = (p) => { const w = parse(p.wedding_date); if (!w) return null; const d = addDays(w, -CUSTOM_WEEKS * 7); return d >= parse(todayStr) ? d : null; };
+  const FOLLOW_STAGES = ['came_in', 'waiting', 'missed'];
+  const GAP = { came_in: 14, waiting: 7, missed: 2 };
+  /* When to follow up. Set automatically when the stage changes; Tim can push it back.
+     A custom-order deadline within two weeks always brings it forward. */
+  function dueOf(p) {
+    if (!FOLLOW_STAGES.includes(p.status) || !weddingAhead(p)) return null;
+    const today = parse(todayStr);
+    let due = p.follow_up_on ? parse(p.follow_up_on) : null;
+    if (!due) {
+      const base = parse(p.status === 'waiting' ? p.requested : (p.appointment_at || p.requested));
+      if (!base) return null;
+      due = addDays(base, GAP[p.status]);
+      if (due < addDays(today, -90) && !parse(p.wedding_date)) return null;   // old trail, no wedding ahead: don't nag
+    }
+    const by = orderBy(p);
+    if (by && p.status !== 'missed') { const warn = addDays(by, -14); if (warn < due) due = warn < today ? today : warn; }
+    return due;
+  }
+  const reasonOf = (p) => { const by = orderBy(p); if (by && p.status !== 'missed' && addDays(by, -14) <= parse(todayStr)) return 'deadline'; return p.status; };
+  const followUps = () => people.filter((p) => FOLLOW_STAGES.includes(p.status) && weddingAhead(p))
+    .sort((a, b) => { const da = dueOf(a), db = dueOf(b); if (da && db) return da - db; if (da) return -1; if (db) return 1; return (b.requested || '').localeCompare(a.requested || ''); });
+  const dueNow = () => followUps().filter((p) => { const d = dueOf(p); return d && d <= parse(todayStr); });
 
   /* ── pieces ── */
   const typeTag = (p) => {
@@ -198,16 +214,26 @@
     if (p.type) parts.push(`<span class="tag ${p.type === 'Wedding' ? 'w' : ''}">${esc(p.type)}</span>`);
     if (p.party_size > 1) parts.push(`<span class="tag w">Party of ${p.party_size}</span>`);
     if (+p.custom) parts.push(`<span class="tag">Custom</span>`);
+    if (+p.optin) parts.push(`<span class="tag" title="Said yes to emails">Emails OK</span>`);
     return parts.join('');
   };
   const nameBtn = (p) => `<button class="name" data-open="${p.id}">${esc(p.name)}</button>`;
   const contactLine = (p) => [p.phone, p.email].filter(Boolean).map(esc).join(' · ');
   const mailHref = (p, kind) => {
     const f = first(p);
-    const body = kind === 'follow'
-      ? `Hi ${f},\n\nJust checking in. Whenever you're ready, we'd be happy to see you${parse(p.wedding_date) ? ` and get you set for ${fmtWedding(p.wedding_date)}` : ''}.\n\nTim\nThomas Jeffery Men's Wear\n${STORE_PHONE}`
-      : `Hi ${f},\n\nThanks for booking with Thomas Jeffery. \n\nTim\nThomas Jeffery Men's Wear\n${STORE_PHONE}`;
-    return `mailto:${encodeURIComponent(p.email)}?subject=${encodeURIComponent('Your appointment at Thomas Jeffery')}&body=${encodeURIComponent(body)}`;
+    const sign = `\n\nTim\nThomas Jeffery Men's Wear\n${STORE_PHONE}`;
+    const wed = parse(p.wedding_date) ? ` for ${fmtWedding(p.wedding_date)}` : '';
+    const by = orderBy(p);
+    if (kind === 'follow') kind = reasonOf(p);
+    const texts = {
+      reply: [`Your appointment at Thomas Jeffery`, `Hi ${f},\n\nThanks for booking with us. `],
+      waiting: [`Your appointment at Thomas Jeffery`, `Hi ${f},\n\nJust following up on your appointment request. Is there a day that works for you?`],
+      came_in: [`Thomas Jeffery`, `Hi ${f},\n\nThanks again for coming in. Whenever you're ready to go ahead${wed}, let me know and we'll get things started.`],
+      missed: [`Another time?`, `Hi ${f},\n\nSorry we missed you. Would you like to set up another time?`],
+      deadline: [`Ordering in time${wed}`, `Hi ${f},\n\nTo have a custom suit ready${wed}, we'd want to place the order by ${by ? fmtShort(dayKey(by)) : 'soon'}. Let me know if you'd like to come in and finalise.`],
+    };
+    const [subject, body] = texts[kind] || texts.reply;
+    return `mailto:${encodeURIComponent(p.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body + sign)}`;
   };
   const contactBtns = (p, kind, main = 'solid') => `
     ${p.email ? `<a class="btn ${main}" href="${mailHref(p, kind)}">Email</a>` : ''}
@@ -231,6 +257,13 @@
         <button class="btn" data-stage="${p.id}:ordered">Yes, and ordered</button>
         <button class="btn" data-stage="${p.id}:missed">No-show</button></div></div>`;
   }
+  function dueLabel(p) {
+    const d = dueOf(p); if (!d) return '';
+    const t = parse(todayStr);
+    if (dayKey(d) === todayStr) return `<span class="due" style="background:#F3E3E1;color:var(--red)">Follow up today</span>`;
+    if (d < t) return `<span class="due" style="background:#F3E3E1;color:var(--red)">Follow up, due since ${esc(fmtShort(dayKey(d)))}</span>`;
+    return `<span class="due" style="background:var(--cream);color:var(--muted)">Next follow-up ${esc(fmtShort(dayKey(d)))}</span>`;
+  }
   function followCard(p) {
     const by = orderBy(p);
     const bits = [];
@@ -239,8 +272,11 @@
     return `<div class="card">${nameBtn(p)} ${typeTag(p)}
       <div class="meta">${bits.join(' · ')}</div>
       ${p.notes ? `<div class="what">${esc(p.notes.length > 160 ? p.notes.slice(0, 157) + '…' : p.notes)}</div>` : ''}
-      ${by ? `<div class="due">Order custom by ${esc(fmtShort(dayKey(by)))}</div>` : ''}
-      <div class="row">${contactBtns(p, 'follow')}<button class="btn" data-stage="${p.id}:cancelled" title="Not going ahead">Not interested</button></div></div>`;
+      <div>${dueLabel(p)} ${by ? `<span class="due">Order custom by ${esc(fmtShort(dayKey(by)))}</span>` : ''}</div>
+      <div class="row">${contactBtns(p, 'follow')}</div>
+      <div class="row" style="margin-top:8px"><button class="btn small" data-snooze="${p.id}:14:done" title="Logs that you followed up, then reminds you again in two weeks">Done, check again in 2 weeks</button>
+        <button class="btn small" data-snooze="${p.id}:30">Remind me in a month</button>
+        <button class="btn small" data-stage="${p.id}:cancelled" title="Not going ahead">Not interested</button></div></div>`;
   }
   function weekTable(list) {
     if (!list.length) return empty('Nothing booked for the next 7 days yet. New website bookings show up under Needs a reply.');
@@ -252,22 +288,22 @@
   /* ── views ── */
   function render() {
     todayStr = localToday();
-    const nr = needsReply(), fu = followUps();
-    setBadge('nReply', nr.length); setBadge('nFollow', fu.length);
+    const nr = needsReply(), fu = followUps(), due = dueNow();
+    setBadge('nReply', nr.length); setBadge('nFollow', due.length);
     const v = $('#view');
-    if (tab === 'today') v.innerHTML = todayView(nr, fu);
+    if (tab === 'today') v.innerHTML = todayView(nr, due);
     if (tab === 'reply') v.innerHTML = `<section><h2><span class="pill">NEEDS A REPLY</span> Waiting on us</h2>
       <p class="sub">Booked on the website and nobody has replied yet. Set a time once it's agreed, or tap Replied while you wait to hear back.</p>
       ${nr.length ? `<div class="cards">${nr.map(replyCard).join('')}</div>` : empty('All caught up. Nobody is waiting on a reply.')}</section>`;
     if (tab === 'follow') v.innerHTML = `<section><h2>Follow up</h2>
-      <p class="sub">Came in or asked, but haven't ordered yet. Closest weddings first. "Order custom by" is ${CUSTOM_WEEKS} weeks before the wedding.</p>
+      <p class="sub">Came in or asked, but haven't ordered yet, in the order they're due. Each one comes back on its own: 2 weeks after a visit, 1 week after you've replied, 2 days after a no-show, and sooner when a custom order deadline is close ("order custom by" is ${CUSTOM_WEEKS} weeks before the wedding).</p>
       ${fu.length ? `<div class="cards">${fu.map(followCard).join('')}</div>` : empty('Nobody to follow up with right now.')}</section>`;
     if (tab === 'all') v.innerHTML = allView();
     if (tab === 'parties') v.innerHTML = partiesView();
   }
   function setBadge(id, n) { const b = $('#' + id); b.hidden = !n; b.textContent = n; }
 
-  function todayView(nr, fu) {
+  function todayView(nr, due) {
     const count = (s) => people.filter((p) => p.status === s).length;
     const ask = askCameIn(), wk = thisWeek();
     return `<div class="stages">
@@ -282,8 +318,8 @@
       ${ask.length ? `<section><h2>Did they come in?</h2><p class="sub">Recent appointments. One tap each, and the lists sort themselves.</p>
         <div class="cards">${ask.map(cameInCard).join('')}</div></section>` : ''}
       <section><h2>This week</h2><p class="sub">Today and the next 7 days.</p>${weekTable(wk)}</section>
-      <section><h2>Follow up</h2><p class="sub">Haven't ordered yet. Closest weddings first.</p>
-        ${fu.length ? `<div class="cards">${fu.slice(0, 6).map(followCard).join('')}</div>${fu.length > 6 ? `<p class="sub" style="margin-top:12px"><button class="btn small" data-tab-go="follow">See all ${fu.length}</button></p>` : ''}` : empty('Nobody to follow up with right now.')}
+      <section><h2>Follow up today</h2><p class="sub">People due a call or an email. "Done" logs it and brings them back in two weeks.</p>
+        ${due.length ? `<div class="cards">${due.slice(0, 8).map(followCard).join('')}</div>${due.length > 8 ? `<p class="sub" style="margin-top:12px"><button class="btn small" data-tab-go="follow">See all ${due.length}</button></p>` : ''}` : empty('Nobody is due today. <button class="btn small" data-tab-go="follow" style="margin-left:10px">See everyone to follow up</button>')}
       </section>`;
   }
 
@@ -423,6 +459,8 @@
         <div class="field"><label>Looking for</label><input name="service" value="${esc(p.service)}"></div>
         <div class="field"><label>Wedding date</label><input name="wedding_date" type="date" value="${esc(/^\d{4}-\d{2}-\d{2}$/.test(p.wedding_date) ? p.wedding_date : '')}" placeholder="${esc(p.wedding_date)}">${/^\d{4}-\d{2}$/.test(p.wedding_date) ? `<div class="meta">On file: ${esc(fmtWedding(p.wedding_date))}</div>` : ''}</div>
         <div class="field"><label>People in the party</label><input name="party_size" type="number" min="0" max="40" value="${p.party_size || ''}"></div>
+        <div class="field"><label>Next follow-up</label><input name="follow_up_on" type="date" value="${esc(p.follow_up_on || (dueOf(p) ? dayKey(dueOf(p)) : ''))}"></div>
+        <div class="field"><label>Emails</label><label style="text-transform:none;letter-spacing:0;font-size:1rem;color:var(--navy);margin-top:10px"><input type="checkbox" name="optin" ${+p.optin ? 'checked' : ''} style="width:auto;vertical-align:middle;margin-right:8px">Said yes to emails${p.optin_at ? ` <span class="meta">(${esc(fmtShort(p.optin_at.slice(0, 10)))})</span>` : ''}</label></div>
         <div class="field full"><label><input type="checkbox" name="custom" ${+p.custom ? 'checked' : ''} style="width:auto;vertical-align:middle;margin-right:8px">Custom (made to measure)</label></div>
         <div class="field full"><label>Notes</label><textarea name="notes">${esc(p.notes)}</textarea></div>
         <div class="full"><button class="btn solid" type="submit">Save changes</button><span class="saved" id="saved"></span></div>
@@ -513,6 +551,13 @@
     if (t.dataset.filter) { allFilter = t.dataset.filter; tab = 'all'; document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === 'all')); render(); return; }
     if (t.dataset.open) { openPanel(+t.dataset.open); return; }
     if (t.dataset.party) { openParty(+t.dataset.party); return; }
+    if (t.dataset.snooze) {
+      const [id, days, done] = t.dataset.snooze.split(':');
+      const when = dayKey(addDays(parse(localToday()), +days));
+      if (done) await call(`/customers/api/customers/${id}/note`, { text: 'Followed up' });
+      await update(+id, { follow_up_on: when }, done ? `Done. Back on ${fmtShort(when)}` : `Reminder set for ${fmtShort(when)}`);
+      return;
+    }
     if (t.dataset.addmember) {
       const id = +t.dataset.addmember;
       const r = await call(`/customers/api/customers/${id}/members`, { role: 'Groomsman' });
@@ -560,7 +605,10 @@
       const p = people.find((x) => x.id === id);
       const appointment_at = whenOf(f);
       const fields = { name: f.name.value, contact: f.contact.value, phone: f.phone.value, email: f.email.value, type: f.type.value, service: f.service.value,
-        party_size: f.party_size.value, custom: f.custom.checked, notes: f.notes.value, appointment_at };
+        party_size: f.party_size.value, custom: f.custom.checked, notes: f.notes.value, appointment_at, optin: f.optin.checked };
+      const shownDue = p.follow_up_on || (dueOf(p) ? dayKey(dueOf(p)) : '');
+      if (f.follow_up_on.value !== shownDue) fields.follow_up_on = f.follow_up_on.value;
+      if (f.optin.checked && !+p.optin && !p.email) { toast('Add their email first'); return; }
       if (f.wedding_date.value) fields.wedding_date = f.wedding_date.value;
       if (appointment_at && appointment_at !== p.appointment_at && ['new', 'waiting', 'missed', 'cancelled'].includes(p.status)) fields.status = 'booked';
       if (await update(id, fields)) { openPanel(id); $('#saved').textContent = 'Saved'; }

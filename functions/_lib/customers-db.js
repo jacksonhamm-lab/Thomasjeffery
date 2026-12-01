@@ -73,12 +73,39 @@ const SCHEMA = [
   )`,
 ];
 
+// Columns added after the first release. ALTER fails harmlessly once a column exists.
+const ADDED_COLUMNS = [
+  `ALTER TABLE customers ADD COLUMN follow_up_on TEXT DEFAULT ''`,
+  `ALTER TABLE customers ADD COLUMN optin INTEGER DEFAULT 0`,
+  `ALTER TABLE customers ADD COLUMN optin_at TEXT DEFAULT ''`,
+];
+
 let schemaReady = false;
 
 export async function ensureSchema(db) {
   if (schemaReady) return;
   await db.batch(SCHEMA.map((sql) => db.prepare(sql)));
+  const cols = (await db.prepare(`PRAGMA table_info(customers)`).all()).results.map((c) => c.name);
+  for (const sql of ADDED_COLUMNS) {
+    const col = /ADD COLUMN (\w+)/.exec(sql)[1];
+    if (!cols.includes(col)) await db.prepare(sql).run();
+  }
   schemaReady = true;
+}
+
+/** YYYY-MM-DD, n days after a YYYY-MM-DD (or today in Calgary). */
+export function addDaysIso(n, from = calgaryToday()) {
+  const [y, m, d] = from.slice(0, 10).split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return t.toISOString().slice(0, 10);
+}
+
+/** When to follow up after a stage change. Empty means no reminder. */
+export function followUpFor(status) {
+  if (status === 'came_in') return addDaysIso(14);
+  if (status === 'waiting') return addDaysIso(7);
+  if (status === 'missed') return addDaysIso(2);
+  return '';
 }
 
 /** Today's date in Calgary as YYYY-MM-DD. */
@@ -96,6 +123,7 @@ export async function saveBooking(db, d) {
   const type = d.service === 'booking' ? '' : cap(d.service);
   const asked = [d.preferredDay, d.preferredTime].filter(Boolean).join(', ');
   const custom = d.customAppointment && d.customAppointment !== 'No' ? 1 : 0;
+  const optin = d.optin ? 1 : 0;
   const today = calgaryToday();
   const email = String(d.email || '').trim().toLowerCase();
 
@@ -107,22 +135,24 @@ export async function saveBooking(db, d) {
   const party = d.partySize || 0;
   const role = d.role && d.role !== 'Groom' ? d.role : '';
   const notes = [role ? `Booked as: ${role}` : '', d.notes].filter(Boolean).join('. ');
-  const what = `Booked on the website: ${[type, d.appointmentType].filter(Boolean).join(', ') || 'appointment'}${asked ? ` (asked for ${asked})` : ''}${role ? `. Booking as ${role.toLowerCase()}` : ''}${notes && d.notes ? `. Notes: ${d.notes}` : ''}`;
+  const what = `Booked on the website: ${[type, d.appointmentType].filter(Boolean).join(', ') || 'appointment'}${asked ? ` (asked for ${asked})` : ''}${role ? `. Booking as ${role.toLowerCase()}` : ''}${notes && d.notes ? `. Notes: ${d.notes}` : ''}${optin ? '. Said yes to emails' : ''}`;
 
   if (existing) {
     await db.batch([
       db.prepare(`UPDATE customers SET status = 'new', requested = ?, appointment_note = ?, phone = CASE WHEN ? != '' THEN ? ELSE phone END,
-        wedding_date = CASE WHEN ? != '' THEN ? ELSE wedding_date END, party_size = CASE WHEN ? > 0 THEN ? ELSE party_size END, updated_at = datetime('now') WHERE id = ?`)
-        .bind(today, asked ? `Asked for ${asked}` : '', d.phone || '', d.phone || '', wedding, wedding, party, party, existing.id),
+        wedding_date = CASE WHEN ? != '' THEN ? ELSE wedding_date END, party_size = CASE WHEN ? > 0 THEN ? ELSE party_size END,
+        optin = CASE WHEN ? = 1 THEN 1 ELSE optin END, optin_at = CASE WHEN ? = 1 AND optin = 0 THEN datetime('now') ELSE optin_at END,
+        follow_up_on = '', updated_at = datetime('now') WHERE id = ?`)
+        .bind(today, asked ? `Asked for ${asked}` : '', d.phone || '', d.phone || '', wedding, wedding, party, party, optin, optin, existing.id),
       db.prepare(`INSERT INTO activity (customer_id, what) VALUES (?, ?)`).bind(existing.id, what),
     ]);
     return existing.id;
   }
 
   const res = await db.prepare(
-    `INSERT INTO customers (name, email, phone, type, service, custom, requested, status, appointment_note, wedding_date, party_size, notes, source)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, 'website')`
-  ).bind(name, email, d.phone || '', type, d.appointmentType || '', custom, today, asked ? `Asked for ${asked}` : '', wedding, party, notes).run();
+    `INSERT INTO customers (name, email, phone, type, service, custom, requested, status, appointment_note, wedding_date, party_size, notes, optin, optin_at, source)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, ?, CASE WHEN ? = 1 THEN datetime('now') ELSE '' END, 'website')`
+  ).bind(name, email, d.phone || '', type, d.appointmentType || '', custom, today, asked ? `Asked for ${asked}` : '', wedding, party, notes, optin, optin).run();
   const id = res.meta.last_row_id;
   await db.prepare(`INSERT INTO activity (customer_id, what) VALUES (?, ?)`).bind(id, what).run();
   return id;

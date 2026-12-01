@@ -239,6 +239,8 @@
     select option { background: var(--ground); color: var(--ink); }
 
     .form__notes-wrap { margin-bottom: 22px; }
+    .optin { display: flex; gap: 12px; align-items: flex-start; margin: 6px 0 18px; cursor: pointer; font-size: 14px; font-weight: 300; line-height: 1.5; color: rgba(28,43,57,0.75); }
+    .optin input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: #1C2B39; cursor: pointer; }
     .form__confirm {
       font-size: 13px;
       font-weight: 300;
@@ -679,6 +681,8 @@
         <label for="notes">What are you shopping for?</label>
         <textarea name="notes" id="notes" placeholder="Tell us a bit about what you're after."></textarea>
       </div>
+
+      <label class="optin"><input type="checkbox" name="optin" value="yes"> <span>Email me style ideas and offers from Thomas Jeffery. You can unsubscribe anytime.</span></label>
 
       <p class="form__confirm">We'll confirm your appointment within one business day.</p>
 
