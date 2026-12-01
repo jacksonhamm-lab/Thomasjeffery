@@ -342,7 +342,7 @@
     const count = (s) => people.filter((p) => p.status === s).length;
     const ask = askCameIn(), wk = thisWeek();
     const cu = catchUp().length;
-    return `${cu ? `<div class="banner"><div><b>${cu} past appointment${cu === 1 ? '' : 's'} still say Booked.</b><div class="meta">The old emails don't say who came in. Go through them once with Tim: one tap each.</div></div>
+    return `${cu ? `<div class="banner"><div><b>${cu} past appointment${cu === 1 ? '' : 's'} still say Booked.</b><div class="meta">The old emails don't say who came in. Tap what happened to each one.</div></div>
         <button class="btn solid" data-catchup>Catch up now</button></div>` : ''}<div class="stages">
         ${[['booked', 'Booked'], ['came_in', 'Came in'], ['quote', 'Quote given'], ['ordered', 'Ordered'], ['picked_up', 'Picked up']].map(([s, l]) => `<button class="stage" data-filter="${s}"><div class="n">${count(s)}</div><div class="l">${l}</div></button>`).join('')}
         <button class="stage warn" data-filter="waiting"><div class="n">${count('waiting')}</div><div class="l">Waiting on them</div></button>
