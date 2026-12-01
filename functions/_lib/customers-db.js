@@ -1,0 +1,108 @@
+/**
+ * Tim's customer list: storage helpers (Cloudflare D1, bound as CUSTOMERS_DB).
+ *
+ * The schema is created on first use, so a new database needs no migration step.
+ * Customer data never lives in this repo: it is in D1 only (the past-bookings
+ * import is run from a local file outside the repo).
+ *
+ * Stages a customer moves through:
+ *   new        booked on the website, nobody has replied yet  -> "Needs a reply"
+ *   waiting    the store replied, the customer hasn't confirmed
+ *   booked     a time is agreed
+ *   came_in    visited, hasn't ordered
+ *   ordered    order placed
+ *   paid       paid in full
+ *   picked_up  collected, done
+ *   cancelled / missed / removed
+ */
+
+export const STATUSES = ['new', 'waiting', 'booked', 'came_in', 'ordered', 'paid', 'picked_up', 'cancelled', 'missed', 'removed'];
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS customers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    contact TEXT DEFAULT '',
+    email TEXT DEFAULT '',
+    phone TEXT DEFAULT '',
+    type TEXT DEFAULT '',
+    service TEXT DEFAULT '',
+    custom INTEGER DEFAULT 0,
+    requested TEXT DEFAULT '',
+    status TEXT DEFAULT 'new',
+    appointment_at TEXT DEFAULT '',
+    appointment_note TEXT DEFAULT '',
+    wedding_date TEXT DEFAULT '',
+    party_size INTEGER DEFAULT 0,
+    notes TEXT DEFAULT '',
+    source TEXT DEFAULT '',
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now'))
+  )`,
+  `CREATE INDEX IF NOT EXISTS customers_email ON customers(email)`,
+  `CREATE TABLE IF NOT EXISTS activity (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER NOT NULL,
+    at TEXT DEFAULT (datetime('now')),
+    what TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS activity_customer ON activity(customer_id)`,
+  `CREATE TABLE IF NOT EXISTS login_attempts (
+    ip TEXT NOT NULL,
+    at TEXT DEFAULT (datetime('now'))
+  )`,
+];
+
+let schemaReady = false;
+
+export async function ensureSchema(db) {
+  if (schemaReady) return;
+  await db.batch(SCHEMA.map((sql) => db.prepare(sql)));
+  schemaReady = true;
+}
+
+/** Today's date in Calgary as YYYY-MM-DD. */
+export function calgaryToday() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Edmonton', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+
+/**
+ * Save a website booking. One card per person: if the email is already on file,
+ * the existing card goes back to "Needs a reply" with the new request noted.
+ */
+export async function saveBooking(db, d) {
+  await ensureSchema(db);
+  const name = `${d.firstName} ${d.lastName}`.trim();
+  const type = d.service === 'booking' ? '' : cap(d.service);
+  const asked = [d.preferredDay, d.preferredTime].filter(Boolean).join(', ');
+  const custom = d.customAppointment && d.customAppointment !== 'No' ? 1 : 0;
+  const today = calgaryToday();
+  const email = String(d.email || '').trim().toLowerCase();
+
+  const existing = email
+    ? await db.prepare(`SELECT id, notes FROM customers WHERE lower(email) = ? AND status != 'removed' ORDER BY id DESC LIMIT 1`).bind(email).first()
+    : null;
+
+  const what = `Booked on the website: ${[type, d.appointmentType].filter(Boolean).join(', ') || 'appointment'}${asked ? ` (asked for ${asked})` : ''}${d.notes ? `. Notes: ${d.notes}` : ''}`;
+
+  if (existing) {
+    await db.batch([
+      db.prepare(`UPDATE customers SET status = 'new', requested = ?, appointment_note = ?, phone = CASE WHEN ? != '' THEN ? ELSE phone END, updated_at = datetime('now') WHERE id = ?`)
+        .bind(today, asked ? `Asked for ${asked}` : '', d.phone || '', d.phone || '', existing.id),
+      db.prepare(`INSERT INTO activity (customer_id, what) VALUES (?, ?)`).bind(existing.id, what),
+    ]);
+    return existing.id;
+  }
+
+  const res = await db.prepare(
+    `INSERT INTO customers (name, email, phone, type, service, custom, requested, status, appointment_note, notes, source)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, 'website')`
+  ).bind(name, email, d.phone || '', type, d.appointmentType || '', custom, today, asked ? `Asked for ${asked}` : '', d.notes || '').run();
+  const id = res.meta.last_row_id;
+  await db.prepare(`INSERT INTO activity (customer_id, what) VALUES (?, ?)`).bind(id, what).run();
+  return id;
+}
+
+function cap(s) {
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+}

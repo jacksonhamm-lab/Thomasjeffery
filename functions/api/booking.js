@@ -9,9 +9,14 @@
  *   RESEND_API_KEY  — Resend API key (starts with "re_")
  *   BOOKING_TO      — recipient email (defaults to appointments@thomasjeffery.ca)
  *   BOOKING_FROM    — sender (defaults to "Thomas Jeffery <bookings@thomasjeffery.ca>")
+ *
+ * Binding (optional): CUSTOMERS_DB, a D1 database. When present, every real
+ * booking is also saved to Tim's customer list (/customers). Saving never
+ * blocks or fails the booking itself.
  */
 
 import { checkSubmission } from '../_lib/spam.js';
+import { saveBooking } from '../_lib/customers-db.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -43,6 +48,11 @@ export async function onRequestPost(context) {
       return blocked.silent
         ? json({ ok: true })
         : json({ ok: false, error: 'Verification failed. Please try again.' }, 400);
+    }
+
+    // Save to the customer list in the background (real bookings only, after the spam check).
+    if (env.CUSTOMERS_DB) {
+      context.waitUntil(saveBooking(env.CUSTOMERS_DB, data).catch((err) => console.error('Customer list save failed:', err)));
     }
 
     const to = env.BOOKING_TO || 'appointments@thomasjeffery.ca';

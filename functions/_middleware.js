@@ -27,6 +27,8 @@ const MD_PAGES = new Set([
   '/subscribe',
 ]);
 
+import { handleCustomers } from './_lib/customers-app.js';
+
 const SITE = 'https://thomasjeffery.ca';
 
 /** Normalise a request path to the canonical page path used in MD_PAGES. */
@@ -68,6 +70,11 @@ export async function onRequest(context) {
   const url = new URL(request.url);
 
   if (url.pathname.startsWith('/api/')) return next();
+
+  // Tim's private customer list: sign-in, data API and page (see _lib/customers-app.js).
+  if (url.pathname === '/customers' || url.pathname.startsWith('/customers/') || url.pathname.startsWith('/customers.')) {
+    return handleCustomers(context);
+  }
 
   const page = pagePath(url.pathname);
   const hasMarkdown = MD_PAGES.has(page);

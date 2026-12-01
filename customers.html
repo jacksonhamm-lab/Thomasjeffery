@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Customers · Thomas Jeffery</title>
+<link rel="icon" href="/favicon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+  :root { --navy:#1C2B39; --cream:#F5F0EB; --paper:#FFFDFA; --red:#7A1E22; --gold:#B08A4F; --sand:#D6BA96; --muted:#6F665E; --line:#E3DBD1; --green:#2F6B45; --amber:#9A6A12; --amberbg:#FBF1DE; }
+  * { box-sizing: border-box; }
+  html { font-size: 20px; }
+  body { margin: 0; font-family: Lato, Arial, sans-serif; background: var(--cream); color: var(--navy); line-height: 1.4; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  header { background: var(--navy); color: var(--cream); padding: 22px 40px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+  header h1 { font-weight: 400; font-size: 1.5rem; margin: 0; }
+  header h1 span { color: var(--sand); font-weight: 300; }
+  header .date { font-weight: 300; font-size: 1.05rem; flex: 1; text-align: center; }
+  .hbtns { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; font-size: 1rem; padding: 12px 22px; border-radius: 12px; border: 2px solid var(--navy); color: var(--navy); background: var(--paper); text-decoration: none; white-space: nowrap; min-height: 52px; }
+  .btn:hover { filter: brightness(0.96); }
+  .btn.solid { background: var(--navy); color: var(--cream); }
+  .btn.red { background: var(--red); border-color: var(--red); color: #fff; }
+  .btn.green { background: var(--green); border-color: var(--green); color: #fff; }
+  .btn.small { min-height: 44px; padding: 8px 16px; font-size: .9rem; }
+  header .btn { border-color: var(--sand); background: transparent; color: var(--cream); }
+  header .btn.gold { background: var(--sand); color: var(--navy); }
+  nav { display: flex; gap: 8px; padding: 18px 40px 0; border-bottom: 2px solid var(--line); background: var(--paper); flex-wrap: wrap; }
+  nav button { font-size: 1.05rem; padding: 14px 24px; border: 2px solid transparent; border-bottom: 0; border-radius: 12px 12px 0 0; background: none; color: var(--muted); margin-bottom: -2px; }
+  nav button.on { background: var(--cream); color: var(--navy); border-color: var(--line); }
+  nav b { display: inline-block; min-width: 30px; padding: 1px 9px; margin-left: 8px; border-radius: 15px; background: var(--red); color: #fff; font-size: .8rem; text-align: center; }
+  main { padding: 30px 40px 70px; max-width: 1500px; }
+  .stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 34px; }
+  .stage { background: var(--paper); border: 2px solid var(--line); border-radius: 14px; padding: 16px 18px; text-align: left; }
+  .stage .n { font-size: 2.1rem; font-weight: 300; line-height: 1.1; }
+  .stage .l { font-size: .9rem; color: var(--muted); }
+  .stage.warn { border-color: #E2C7A0; } .stage.warn .n { color: var(--amber); }
+  h2 { font-size: 1.35rem; font-weight: 400; margin: 0 0 4px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  h2 .pill { font-size: .72rem; letter-spacing: .12em; padding: 5px 11px; border-radius: 6px; background: var(--red); color: #fff; }
+  .sub { color: var(--muted); font-size: .9rem; margin: 0 0 14px; }
+  section { margin-bottom: 38px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 14px; }
+  .card { background: var(--paper); border: 2px solid var(--line); border-radius: 16px; padding: 20px 22px; }
+  .card.urgent { border-color: var(--red); border-left: 10px solid var(--red); }
+  .card.ask { border-left: 10px solid var(--amber); }
+  .name { font-size: 1.25rem; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 5px; background: none; border: 0; padding: 0; text-align: left; }
+  .tag { display: inline-block; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; padding: 3px 9px; border-radius: 6px; background: var(--cream); margin-left: 8px; vertical-align: 3px; }
+  .tag.w { background: #F3E3E1; color: var(--red); }
+  .meta { color: var(--muted); font-size: .9rem; margin-top: 4px; }
+  .what { margin-top: 8px; font-size: .95rem; }
+  .row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .q { margin-top: 12px; font-size: 1.05rem; }
+  .due { display: inline-block; margin-top: 10px; font-size: .9rem; background: var(--amberbg); color: var(--amber); padding: 5px 12px; border-radius: 8px; }
+  .empty { background: var(--paper); border: 2px dashed var(--line); border-radius: 16px; padding: 26px; text-align: center; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; background: var(--paper); border: 2px solid var(--line); font-size: .95rem; }
+  th { text-align: left; font-weight: 400; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 12px 14px; border-bottom: 2px solid var(--line); background: #FAF6F1; }
+  td { padding: 13px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr.click { cursor: pointer; } tr.click:hover td { background: #FBF7F2; }
+  .status { display: inline-block; font-size: .8rem; padding: 3px 10px; border-radius: 8px; background: var(--cream); white-space: nowrap; }
+  .status.new { background: #F3E3E1; color: var(--red); } .status.waiting { background: var(--amberbg); color: var(--amber); }
+  .status.ordered, .status.paid { background: #E4EFE7; color: var(--green); } .status.picked_up { background: #E9E9E9; color: #555; }
+  .tools { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+  .tools input { flex: 1; min-width: 280px; font-size: 1.05rem; padding: 14px 16px; border: 2px solid var(--navy); border-radius: 12px; background: #fff; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { padding: 8px 16px; border-radius: 20px; border: 2px solid var(--line); background: var(--paper); font-size: .9rem; }
+  .chip.on { background: var(--navy); color: var(--cream); border-color: var(--navy); }
+  /* Panels */
+  .shade { position: fixed; inset: 0; background: rgba(28,43,57,.45); display: none; align-items: flex-start; justify-content: center; padding: 30px 16px; overflow: auto; z-index: 10; }
+  .shade.open { display: flex; }
+  .panel { background: var(--paper); border-radius: 18px; width: min(860px, 100%); padding: 30px 34px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  .panel h3 { font-size: 1.6rem; font-weight: 400; margin: 0 0 4px; }
+  .panel .close { float: right; }
+  .stagebtns { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0 6px; }
+  .stagebtns button { padding: 10px 16px; border-radius: 10px; border: 2px solid var(--line); background: #fff; font-size: .9rem; }
+  .stagebtns button.on { background: var(--navy); color: var(--cream); border-color: var(--navy); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; margin-top: 18px; }
+  label { display: block; font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  .field input, .field select, .field textarea { width: 100%; padding: 12px 14px; border: 2px solid var(--line); border-radius: 10px; background: #fff; font-size: 1rem; }
+  .field textarea { min-height: 110px; resize: vertical; }
+  .full { grid-column: 1 / -1; }
+  .callbox { margin-top: 18px; padding: 16px 18px; border-radius: 12px; background: var(--cream); }
+  .callbox .num { font-size: 1.6rem; letter-spacing: .03em; }
+  .hist { margin-top: 18px; font-size: .9rem; color: var(--muted); max-height: 260px; overflow: auto; }
+  .hist div { padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .hist b { color: var(--navy); font-weight: 400; }
+  .saved { color: var(--green); font-size: .9rem; margin-left: 10px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--navy); color: var(--cream); padding: 14px 24px; border-radius: 12px; display: none; z-index: 20; }
+  #print { display: none; }
+  @media print {
+    body { background: #fff; font-size: 12pt; }
+    header, nav, main, .shade, .toast { display: none !important; }
+    #print { display: block; padding: 0; }
+    #print h1 { font-size: 18pt; font-weight: 400; margin: 0 0 4pt; }
+    #print h2 { font-size: 13pt; margin: 16pt 0 6pt; }
+    #print table { border: 1px solid #999; font-size: 11pt; }
+    #print td, #print th { border-bottom: 1px solid #ccc; padding: 6pt 8pt; }
+  }
+  @media (max-width: 700px) { header, nav, main { padding-left: 16px; padding-right: 16px; } .cards { grid-template-columns: 1fr; } .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Thomas Jeffery <span>· Customers</span></h1>
+  <div class="date" id="today"></div>
+  <div class="hbtns">
+    <button class="btn gold" id="addBtn">+ Add a customer</button>
+    <button class="btn" id="printBtn">Print today's list</button>
+    <a class="btn" href="/customers/logout" title="Sign out of this computer">Sign out</a>
+  </div>
+</header>
+<nav id="tabs">
+  <button data-tab="today" class="on">Today</button>
+  <button data-tab="reply">Needs a reply <b id="nReply" hidden></b></button>
+  <button data-tab="follow">Follow up <b id="nFollow" hidden></b></button>
+  <button data-tab="all">All customers</button>
+</nav>
+<main id="view"><p class="sub">Loading…</p></main>
+
+<div class="shade" id="shade"><div class="panel" id="panel"></div></div>
+<div class="toast" id="toast"></div>
+<div id="print"></div>
+
+<script>
+(() => {
+  const STAGES = [
+    ['new', 'Needs a reply'], ['waiting', 'Waiting on them'], ['booked', 'Booked'], ['came_in', 'Came in'],
+    ['ordered', 'Ordered'], ['paid', 'Paid'], ['picked_up', 'Picked up'], ['cancelled', 'Cancelled'], ['missed', 'No-show'],
+  ];
+  const WORD = Object.fromEntries(STAGES);
+  const CUSTOM_WEEKS = 6; // custom orders take about 6 weeks
+  const STORE_PHONE = '403-278-2445';
+  let people = [], todayStr = '', tab = 'today', allFilter = 'all', allSearch = '';
+
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const first = (p) => (p.contact && !p.contact.includes('@') && !p.contact.startsWith('with') ? p.contact : p.name).split(' ')[0];
+
+  /* ── dates ── */
+  const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const parse = (s) => { if (!s) return null; const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?(?:[T ](\d{2}):(\d{2}))?/.exec(s); if (!m) return null; return new Date(+m[1], +m[2] - 1, +(m[3] || 1), +(m[4] || 0), +(m[5] || 0)); };
+  const hasTime = (s) => /[T ]\d{2}:\d{2}/.test(s || '');
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const fmtDay = (d) => d.toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
+  const fmtTime = (d) => d.toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' }).replace(/\s?a\.?m\.?/i, 'am').replace(/\s?p\.?m\.?/i, 'pm');
+  const fmtWhen = (s) => { const d = parse(s); if (!d) return s || ''; return hasTime(s) ? `${fmtDay(d)} · ${fmtTime(d)}` : fmtDay(d); };
+  const fmtWedding = (s) => { const d = parse(s); if (!d) return ''; return /^\d{4}-\d{2}$/.test(s) ? d.toLocaleDateString('en-CA', { month: 'long', year: 'numeric' }) : d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' }); };
+  const fmtShort = (s) => { const d = parse(s); return d ? d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' }) : ''; };
+
+  /* ── who goes where ── */
+  const now = () => new Date();
+  const apptDate = (p) => parse(p.appointment_at);
+  const weddingAhead = (p) => { const w = parse(p.wedding_date); return !w || w >= parse(todayStr); };
+  const needsReply = () => people.filter((p) => p.status === 'new').sort((a, b) => (b.requested || '').localeCompare(a.requested || ''));
+  const askCameIn = () => people.filter((p) => {
+    if (p.status !== 'booked') return false;
+    const d = apptDate(p); if (!d) return false;
+    const end = hasTime(p.appointment_at) ? d : addDays(d, 1);
+    return end < now() && d > addDays(parse(todayStr), -21);  // only the last three weeks; older ones live in All customers
+  }).sort((a, b) => apptDate(b) - apptDate(a));
+  const thisWeek = () => people.filter((p) => {
+    if (!['booked', 'waiting', 'new', 'came_in', 'ordered', 'paid'].includes(p.status)) return false;
+    const d = apptDate(p); if (!d) return false;
+    const t = parse(todayStr);
+    return d >= t && d < addDays(t, 8);
+  }).sort((a, b) => apptDate(a) - apptDate(b));
+  const followUps = () => people.filter((p) => ['came_in', 'waiting', 'missed'].includes(p.status) && weddingAhead(p))
+    .sort((a, b) => {
+      const wa = parse(a.wedding_date), wb = parse(b.wedding_date);
+      if (wa && wb) return wa - wb; if (wa) return -1; if (wb) return 1;
+      return (b.requested || '').localeCompare(a.requested || '');
+    });
+  const orderBy = (p) => { const w = parse(p.wedding_date); if (!w) return null; const d = addDays(w, -CUSTOM_WEEKS * 7); return d >= parse(todayStr) ? d : null; };
+
+  /* ── pieces ── */
+  const typeTag = (p) => {
+    const parts = [];
+    if (p.type) parts.push(`<span class="tag ${p.type === 'Wedding' ? 'w' : ''}">${esc(p.type)}</span>`);
+    if (p.party_size > 1) parts.push(`<span class="tag w">Party of ${p.party_size}</span>`);
+    if (+p.custom) parts.push(`<span class="tag">Custom</span>`);
+    return parts.join('');
+  };
+  const nameBtn = (p) => `<button class="name" data-open="${p.id}">${esc(p.name)}</button>`;
+  const contactLine = (p) => [p.phone, p.email].filter(Boolean).map(esc).join(' · ');
+  const mailHref = (p, kind) => {
+    const f = first(p);
+    const body = kind === 'follow'
+      ? `Hi ${f},\n\nJust checking in. Whenever you're ready, we'd be happy to see you${parse(p.wedding_date) ? ` and get you set for ${fmtWedding(p.wedding_date)}` : ''}.\n\nTim\nThomas Jeffery Men's Wear\n${STORE_PHONE}`
+      : `Hi ${f},\n\nThanks for booking with Thomas Jeffery. \n\nTim\nThomas Jeffery Men's Wear\n${STORE_PHONE}`;
+    return `mailto:${encodeURIComponent(p.email)}?subject=${encodeURIComponent('Your appointment at Thomas Jeffery')}&body=${encodeURIComponent(body)}`;
+  };
+  const contactBtns = (p, kind, main = 'solid') => `
+    ${p.email ? `<a class="btn ${main}" href="${mailHref(p, kind)}">Email</a>` : ''}
+    ${p.phone ? `<button class="btn" data-call="${p.id}">Call</button>` : ''}`;
+  const empty = (text) => `<div class="empty">${text}</div>`;
+
+  function replyCard(p) {
+    return `<div class="card urgent">${nameBtn(p)} ${typeTag(p)}
+      <div class="meta">Booked ${esc(fmtShort(p.requested))}${p.appointment_note ? ' · ' + esc(p.appointment_note) : ''}</div>
+      <div class="meta">${contactLine(p)}</div>
+      ${p.service || p.notes ? `<div class="what">${esc([p.service, p.notes].filter(Boolean).join('. '))}</div>` : ''}
+      <div class="row">${contactBtns(p, 'reply', 'red')}
+        <button class="btn" data-settime="${p.id}">Set a time</button>
+        <button class="btn" data-stage="${p.id}:waiting" title="You replied and are waiting to hear back">Replied</button></div></div>`;
+  }
+  function cameInCard(p) {
+    return `<div class="card ask">${nameBtn(p)} ${typeTag(p)}
+      <div class="meta">${esc(fmtWhen(p.appointment_at))}${p.phone ? ' · ' + esc(p.phone) : ''}</div>
+      <div class="q">Did ${esc(p.name.split(' ')[0])} come in?</div>
+      <div class="row"><button class="btn green" data-stage="${p.id}:came_in">Yes, came in</button>
+        <button class="btn" data-stage="${p.id}:ordered">Yes, and ordered</button>
+        <button class="btn" data-stage="${p.id}:missed">No-show</button></div></div>`;
+  }
+  function followCard(p) {
+    const by = orderBy(p);
+    const bits = [];
+    if (p.wedding_date) bits.push(`Wedding ${esc(fmtWedding(p.wedding_date))}`);
+    bits.push(p.status === 'waiting' ? `asked ${esc(fmtShort(p.requested))}, waiting on them` : p.status === 'missed' ? 'missed the appointment' : `came in ${esc(fmtShort(p.appointment_at || p.requested))}`);
+    return `<div class="card">${nameBtn(p)} ${typeTag(p)}
+      <div class="meta">${bits.join(' · ')}</div>
+      ${p.notes ? `<div class="what">${esc(p.notes.length > 160 ? p.notes.slice(0, 157) + '…' : p.notes)}</div>` : ''}
+      ${by ? `<div class="due">Order custom by ${esc(fmtShort(dayKey(by)))}</div>` : ''}
+      <div class="row">${contactBtns(p, 'follow')}<button class="btn" data-stage="${p.id}:cancelled" title="Not going ahead">Not interested</button></div></div>`;
+  }
+  function weekTable(list) {
+    if (!list.length) return empty('Nothing booked for the next 7 days yet. New website bookings show up under Needs a reply.');
+    return `<table><tr><th style="width:230px">When</th><th>Customer</th><th>For</th><th style="width:170px">Stage</th></tr>
+      ${list.map((p) => `<tr class="click" data-open="${p.id}"><td><b>${esc(fmtWhen(p.appointment_at))}</b></td><td>${esc(p.name)}${p.phone ? ' · ' + esc(p.phone) : ''}</td>
+        <td>${esc([p.type, p.service].filter(Boolean).join(', '))}</td><td><span class="status ${p.status}">${esc(WORD[p.status])}</span></td></tr>`).join('')}</table>`;
+  }
+
+  /* ── views ── */
+  function render() {
+    todayStr = localToday();
+    const nr = needsReply(), fu = followUps();
+    setBadge('nReply', nr.length); setBadge('nFollow', fu.length);
+    const v = $('#view');
+    if (tab === 'today') v.innerHTML = todayView(nr, fu);
+    if (tab === 'reply') v.innerHTML = `<section><h2><span class="pill">NEEDS A REPLY</span> Waiting on us</h2>
+      <p class="sub">Booked on the website and nobody has replied yet. Set a time once it's agreed, or tap Replied while you wait to hear back.</p>
+      ${nr.length ? `<div class="cards">${nr.map(replyCard).join('')}</div>` : empty('All caught up. Nobody is waiting on a reply.')}</section>`;
+    if (tab === 'follow') v.innerHTML = `<section><h2>Follow up</h2>
+      <p class="sub">Came in or asked, but haven't ordered yet. Closest weddings first. "Order custom by" is ${CUSTOM_WEEKS} weeks before the wedding.</p>
+      ${fu.length ? `<div class="cards">${fu.map(followCard).join('')}</div>` : empty('Nobody to follow up with right now.')}</section>`;
+    if (tab === 'all') v.innerHTML = allView();
+  }
+  function setBadge(id, n) { const b = $('#' + id); b.hidden = !n; b.textContent = n; }
+
+  function todayView(nr, fu) {
+    const count = (s) => people.filter((p) => p.status === s).length;
+    const ask = askCameIn(), wk = thisWeek();
+    return `<div class="stages">
+        ${[['booked', 'Booked'], ['came_in', 'Came in'], ['ordered', 'Ordered'], ['picked_up', 'Picked up']].map(([s, l]) => `<button class="stage" data-filter="${s}"><div class="n">${count(s)}</div><div class="l">${l}</div></button>`).join('')}
+        <button class="stage warn" data-filter="waiting"><div class="n">${count('waiting')}</div><div class="l">Waiting on them</div></button>
+        <button class="stage warn" data-filter="new"><div class="n">${nr.length}</div><div class="l">Waiting on us</div></button>
+      </div>
+      <section><h2><span class="pill">NEEDS A REPLY</span> Waiting on us</h2>
+        <p class="sub">New website bookings that haven't had a reply. Email and Call open with everything filled in.</p>
+        ${nr.length ? `<div class="cards">${nr.slice(0, 4).map(replyCard).join('')}</div>${nr.length > 4 ? `<p class="sub" style="margin-top:12px"><button class="btn small" data-tab-go="reply">See all ${nr.length}</button></p>` : ''}` : empty('All caught up. Nobody is waiting on a reply.')}
+      </section>
+      ${ask.length ? `<section><h2>Did they come in?</h2><p class="sub">Recent appointments. One tap each, and the lists sort themselves.</p>
+        <div class="cards">${ask.map(cameInCard).join('')}</div></section>` : ''}
+      <section><h2>This week</h2><p class="sub">Today and the next 7 days.</p>${weekTable(wk)}</section>
+      <section><h2>Follow up</h2><p class="sub">Haven't ordered yet. Closest weddings first.</p>
+        ${fu.length ? `<div class="cards">${fu.slice(0, 6).map(followCard).join('')}</div>${fu.length > 6 ? `<p class="sub" style="margin-top:12px"><button class="btn small" data-tab-go="follow">See all ${fu.length}</button></p>` : ''}` : empty('Nobody to follow up with right now.')}
+      </section>`;
+  }
+
+  function allView() {
+    const q = allSearch.toLowerCase();
+    const list = people.filter((p) => (allFilter === 'all' || p.status === allFilter) &&
+      (!q || [p.name, p.contact, p.email, p.phone, p.notes, p.service].join(' ').toLowerCase().includes(q)));
+    return `<section><div class="tools"><input id="search" type="search" placeholder="Search by name, phone, email or notes" value="${esc(allSearch)}">
+        <button class="btn gold" style="border-color:var(--sand);background:var(--sand)" data-add>+ Add a customer</button></div>
+      <div class="chips" style="margin-bottom:16px"><button class="chip ${allFilter === 'all' ? 'on' : ''}" data-filter="all">Everyone (${people.length})</button>
+        ${STAGES.map(([s, l]) => { const n = people.filter((p) => p.status === s).length; return n ? `<button class="chip ${allFilter === s ? 'on' : ''}" data-filter="${s}">${l} (${n})</button>` : ''; }).join('')}</div>
+      ${list.length ? `<table><tr><th>Name</th><th>For</th><th>Phone</th><th>Booked</th><th>Appointment</th><th>Stage</th></tr>
+        ${list.map((p) => `<tr class="click" data-open="${p.id}"><td>${esc(p.name)}${p.contact ? `<div class="meta">${esc(p.contact)}</div>` : ''}</td>
+          <td>${esc([p.type, p.service].filter(Boolean).join(', '))}${p.wedding_date ? `<div class="meta">Wedding ${esc(fmtWedding(p.wedding_date))}</div>` : ''}</td>
+          <td>${esc(p.phone)}</td><td>${esc(fmtShort(p.requested))}</td><td>${esc(p.appointment_at ? fmtWhen(p.appointment_at) : p.appointment_note)}</td>
+          <td><span class="status ${p.status}">${esc(WORD[p.status] || p.status)}</span></td></tr>`).join('')}</table>` : empty('Nobody matches that.')}</section>`;
+  }
+
+  /* ── customer panel ── */
+  async function openPanel(id, focus) {
+    const p = people.find((x) => x.id === id); if (!p) return;
+    const appt = (p.appointment_at || '').replace(' ', 'T');
+    const [ad, at] = appt.includes('T') ? appt.split('T') : [appt, ''];
+    $('#panel').innerHTML = `<button class="btn small close" data-close>Close</button>
+      <h3>${esc(p.name)}</h3><div class="meta">${typeTag(p)} ${p.source === 'website' ? 'Booked on the website' : p.source === 'import' ? 'From the appointments inbox' : 'Added by hand'} · first asked ${esc(fmtShort(p.requested))}</div>
+      <div class="stagebtns">${STAGES.map(([s, l]) => `<button class="${p.status === s ? 'on' : ''}" data-setstage="${s}">${l}</button>`).join('')}</div>
+      <div class="row">${contactBtns(p, ['came_in', 'waiting', 'missed'].includes(p.status) ? 'follow' : 'reply')}</div>
+      <div class="callbox" id="callbox" ${focus === 'call' ? '' : 'hidden'}>
+        <div class="num">${esc(p.phone)}</div>
+        <div class="row" style="margin-top:10px"><button class="btn small" data-quicknote="Called, talked to them">Talked to them</button>
+          <button class="btn small" data-quicknote="Called, left a message">Left a message</button>
+          <button class="btn small" data-quicknote="Called, no answer">No answer</button></div></div>
+      <form id="edit" class="grid2">
+        <div class="field"><label>Name</label><input name="name" value="${esc(p.name)}"></div>
+        <div class="field"><label>Contact (if someone else booked)</label><input name="contact" value="${esc(p.contact)}"></div>
+        <div class="field"><label>Phone</label><input name="phone" value="${esc(p.phone)}"></div>
+        <div class="field"><label>Email</label><input name="email" type="email" value="${esc(p.email)}"></div>
+        <div class="field"><label>Appointment day</label><input name="ad" type="date" value="${esc(ad)}"></div>
+        <div class="field"><label>Appointment time</label><input name="at" type="time" step="900" value="${esc(at)}"></div>
+        <div class="field"><label>Type</label><select name="type">${['', 'Wedding', 'Office', 'Casual', 'Other'].map((t) => `<option ${p.type === t ? 'selected' : ''} value="${t}">${t || '—'}</option>`).join('')}</select></div>
+        <div class="field"><label>Looking for</label><input name="service" value="${esc(p.service)}"></div>
+        <div class="field"><label>Wedding date</label><input name="wedding_date" type="date" value="${esc(/^\d{4}-\d{2}-\d{2}$/.test(p.wedding_date) ? p.wedding_date : '')}" placeholder="${esc(p.wedding_date)}">${/^\d{4}-\d{2}$/.test(p.wedding_date) ? `<div class="meta">On file: ${esc(fmtWedding(p.wedding_date))}</div>` : ''}</div>
+        <div class="field"><label>People in the party</label><input name="party_size" type="number" min="0" max="40" value="${p.party_size || ''}"></div>
+        <div class="field full"><label><input type="checkbox" name="custom" ${+p.custom ? 'checked' : ''} style="width:auto;vertical-align:middle;margin-right:8px">Custom (made to measure)</label></div>
+        <div class="field full"><label>Notes</label><textarea name="notes">${esc(p.notes)}</textarea></div>
+        <div class="full"><button class="btn solid" type="submit">Save changes</button><span class="saved" id="saved"></span></div>
+      </form>
+      <div class="field" style="margin-top:20px"><label>Add a note to the history</label>
+        <div class="row" style="margin-top:4px"><input id="noteText" style="flex:1;padding:12px 14px;border:2px solid var(--line);border-radius:10px" placeholder="e.g. Chose the navy Betenly, coming back with groomsmen"><button class="btn" id="noteAdd">Add</button></div></div>
+      <div class="hist" id="hist">Loading history…</div>`;
+    $('#shade').classList.add('open');
+    $('#shade').dataset.id = id;
+    loadHistory(id);
+    if (focus === 'time') $('input[name=ad]').focus();
+  }
+  async function loadHistory(id) {
+    const r = await call(`/customers/api/customers/${id}/activity`);
+    if (!r) return;
+    $('#hist').innerHTML = r.activity.length ? r.activity.map((a) => `<div><b>${esc(fmtShort(a.at.slice(0, 10)))}</b> · ${esc(a.what)}</div>`).join('') : 'No history yet.';
+  }
+  function closePanel() { $('#shade').classList.remove('open'); }
+
+  /* ── talking to the server ── */
+  async function call(url, body) {
+    const res = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+    if (res.status === 401) { location.reload(); return null; }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) { toast(data.error || 'That didn’t save. Try again.'); return null; }
+    return data;
+  }
+  async function load() {
+    const r = await call('/customers/api/customers');
+    if (!r) return;
+    people = r.customers;
+    render();
+  }
+  async function update(id, fields, msg) {
+    const r = await call(`/customers/api/customers/${id}`, fields);
+    if (!r) return null;
+    const i = people.findIndex((p) => p.id === id);
+    if (i >= 0 && r.customer) people[i] = r.customer;
+    if (msg) toast(msg);
+    render();
+    return r.customer;
+  }
+  function toast(t) { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => (el.style.display = 'none'), 2600); }
+
+  /* ── add a customer ── */
+  function openAdd() {
+    $('#panel').innerHTML = `<button class="btn small close" data-close>Close</button><h3>Add a customer</h3>
+      <p class="sub">For walk-ins and phone bookings. Only the name is needed.</p>
+      <form id="addForm" class="grid2">
+        <div class="field"><label>Name</label><input name="name" required></div>
+        <div class="field"><label>Phone</label><input name="phone"></div>
+        <div class="field"><label>Email</label><input name="email" type="email"></div>
+        <div class="field"><label>Type</label><select name="type"><option value="">—</option><option>Wedding</option><option>Office</option><option>Casual</option><option>Other</option></select></div>
+        <div class="field"><label>Appointment day (if booked)</label><input name="ad" type="date"></div>
+        <div class="field"><label>Appointment time</label><input name="at" type="time" step="900"></div>
+        <div class="field"><label>Wedding date</label><input name="wedding_date" type="date"></div>
+        <div class="field"><label>People in the party</label><input name="party_size" type="number" min="0" max="40"></div>
+        <div class="field full"><label>Looking for</label><input name="service" placeholder="e.g. Navy suit for his daughter's wedding"></div>
+        <div class="field full"><label>Notes</label><textarea name="notes"></textarea></div>
+        <div class="full"><button class="btn solid" type="submit">Add customer</button></div>
+      </form>`;
+    $('#shade').classList.add('open');
+    $('#shade').dataset.id = '';
+    $('input[name=name]').focus();
+  }
+  const whenOf = (f) => (f.ad.value ? (f.at.value ? `${f.ad.value}T${f.at.value}` : f.ad.value) : '');
+
+  /* ── print ── */
+  function printToday() {
+    todayStr = localToday();
+    const wk = thisWeek(), nr = needsReply();
+    $('#print').innerHTML = `<h1>Thomas Jeffery · ${esc(new Date().toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }))}</h1>
+      <h2>Appointments, next 7 days</h2>${wk.length ? `<table><tr><th>When</th><th>Customer</th><th>Phone</th><th>For</th></tr>${wk.map((p) => `<tr><td>${esc(fmtWhen(p.appointment_at))}</td><td>${esc(p.name)}</td><td>${esc(p.phone)}</td><td>${esc([p.type, p.service].filter(Boolean).join(', '))}</td></tr>`).join('')}</table>` : '<p>None booked yet.</p>'}
+      <h2>Needs a reply</h2>${nr.length ? `<table><tr><th>Customer</th><th>Phone</th><th>Asked for</th></tr>${nr.map((p) => `<tr><td>${esc(p.name)}</td><td>${esc(p.phone)}</td><td>${esc(p.appointment_note)}</td></tr>`).join('')}</table>` : '<p>All caught up.</p>'}`;
+    window.print();
+  }
+
+  /* ── events ── */
+  document.addEventListener('click', async (e) => {
+    const t = e.target.closest('button, tr.click, a');
+    if (!t) { if (e.target.id === 'shade') closePanel(); return; }
+    if (t.dataset.tab) { tab = t.dataset.tab; document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b === t)); render(); window.scrollTo(0, 0); return; }
+    if (t.dataset.tabGo) { $(`#tabs [data-tab=${t.dataset.tabGo}]`).click(); return; }
+    if (t.dataset.filter) { allFilter = t.dataset.filter; tab = 'all'; document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === 'all')); render(); return; }
+    if (t.dataset.open) { openPanel(+t.dataset.open); return; }
+    if (t.dataset.call) { openPanel(+t.dataset.call, 'call'); return; }
+    if (t.dataset.settime) { openPanel(+t.dataset.settime, 'time'); return; }
+    if (t.dataset.close !== undefined) { closePanel(); return; }
+    if (t.dataset.add !== undefined || t.id === 'addBtn') { openAdd(); return; }
+    if (t.id === 'printBtn') { printToday(); return; }
+    if (t.dataset.stage) { const [id, s] = t.dataset.stage.split(':'); await update(+id, { status: s }, `${people.find((p) => p.id === +id)?.name}: ${WORD[s]}`); return; }
+    if (t.dataset.setstage) { const id = +$('#shade').dataset.id; const c = await update(id, { status: t.dataset.setstage }, `Moved to ${WORD[t.dataset.setstage]}`); if (c) openPanel(id); return; }
+    if (t.dataset.quicknote) { const id = +$('#shade').dataset.id; if (await call(`/customers/api/customers/${id}/note`, { text: t.dataset.quicknote })) { toast('Noted'); loadHistory(id); } return; }
+    if (t.id === 'noteAdd') { const id = +$('#shade').dataset.id; const text = $('#noteText').value; if (text.trim() && await call(`/customers/api/customers/${id}/note`, { text })) { $('#noteText').value = ''; loadHistory(id); } return; }
+  });
+  document.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    if (f.id === 'edit') {
+      const id = +$('#shade').dataset.id;
+      const p = people.find((x) => x.id === id);
+      const appointment_at = whenOf(f);
+      const fields = { name: f.name.value, contact: f.contact.value, phone: f.phone.value, email: f.email.value, type: f.type.value, service: f.service.value,
+        party_size: f.party_size.value, custom: f.custom.checked, notes: f.notes.value, appointment_at };
+      if (f.wedding_date.value) fields.wedding_date = f.wedding_date.value;
+      if (appointment_at && appointment_at !== p.appointment_at && ['new', 'waiting', 'missed', 'cancelled'].includes(p.status)) fields.status = 'booked';
+      if (await update(id, fields)) { openPanel(id); $('#saved').textContent = 'Saved'; }
+    }
+    if (f.id === 'addForm') {
+      const fields = { name: f.name.value, phone: f.phone.value, email: f.email.value, type: f.type.value, service: f.service.value,
+        wedding_date: f.wedding_date.value, party_size: f.party_size.value, notes: f.notes.value, appointment_at: whenOf(f) };
+      const r = await call('/customers/api/customers', fields);
+      if (r) { closePanel(); toast(`${fields.name} added`); load(); }
+    }
+  });
+  document.addEventListener('input', (e) => { if (e.target.id === 'search') { allSearch = e.target.value; const pos = e.target.selectionStart; render(); const s = $('#search'); s.focus(); s.setSelectionRange(pos, pos); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePanel(); });
+
+  $('#today').textContent = new Date().toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' });
+  load();
+  setInterval(() => { if (!$('#shade').classList.contains('open')) load(); }, 5 * 60 * 1000); // pick up new bookings
+})();
+</script>
+</body>
+</html>
