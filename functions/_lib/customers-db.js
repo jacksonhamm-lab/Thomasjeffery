@@ -10,13 +10,15 @@
  *   waiting    the store replied, the customer hasn't confirmed
  *   booked     a time is agreed
  *   came_in    visited, hasn't ordered
+ *   quote      quote or contract given (wedding parties), waiting on their decision
+ *   fitted     the party's fittings are done; the order is placed after this
  *   ordered    order placed
  *   paid       paid in full
  *   picked_up  collected, done
  *   cancelled / missed / removed
  */
 
-export const STATUSES = ['new', 'waiting', 'booked', 'came_in', 'ordered', 'paid', 'picked_up', 'cancelled', 'missed', 'removed'];
+export const STATUSES = ['new', 'waiting', 'booked', 'came_in', 'quote', 'fitted', 'ordered', 'paid', 'picked_up', 'cancelled', 'missed', 'removed'];
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS customers (
@@ -102,7 +104,7 @@ export function addDaysIso(n, from = calgaryToday()) {
 
 /** When to follow up after a stage change. Empty means no reminder. */
 export function followUpFor(status) {
-  if (status === 'came_in') return addDaysIso(14);
+  if (status === 'came_in' || status === 'quote') return addDaysIso(14);
   if (status === 'waiting') return addDaysIso(7);
   if (status === 'missed') return addDaysIso(2);
   return '';

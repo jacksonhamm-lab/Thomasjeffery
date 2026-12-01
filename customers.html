@@ -143,7 +143,7 @@
 (() => {
   const STAGES = [
     ['new', 'Needs a reply'], ['waiting', 'Waiting on them'], ['booked', 'Booked'], ['came_in', 'Came in'],
-    ['ordered', 'Ordered'], ['paid', 'Paid'], ['picked_up', 'Picked up'], ['cancelled', 'Cancelled'], ['missed', 'No-show'],
+    ['quote', 'Quote given'], ['fitted', 'Fittings done'], ['ordered', 'Ordered'], ['paid', 'Paid'], ['picked_up', 'Picked up'], ['cancelled', 'Cancelled'], ['missed', 'No-show'],
   ];
   const WORD = Object.fromEntries(STAGES);
   const CUSTOM_WEEKS = 6; // custom orders take about 6 weeks
@@ -185,13 +185,14 @@
     return d >= t && d < addDays(t, 8);
   }).sort((a, b) => apptDate(a) - apptDate(b));
   const orderBy = (p) => { const w = parse(p.wedding_date); if (!w) return null; const d = addDays(w, -CUSTOM_WEEKS * 7); return d >= parse(todayStr) ? d : null; };
-  const FOLLOW_STAGES = ['came_in', 'waiting', 'missed'];
-  const GAP = { came_in: 14, waiting: 7, missed: 2 };
+  const FOLLOW_STAGES = ['came_in', 'quote', 'waiting', 'missed', 'fitted'];
+  const GAP = { came_in: 14, quote: 14, waiting: 7, missed: 2 };
   /* When to follow up. Set automatically when the stage changes; Tim can push it back.
      A custom-order deadline within two weeks always brings it forward. */
   function dueOf(p) {
     if (!FOLLOW_STAGES.includes(p.status) || !weddingAhead(p)) return null;
     const today = parse(todayStr);
+    if (p.status === 'fitted') { const by = orderBy(p); if (!by) return null; const warn = addDays(by, -14); return warn < today ? today : warn; }
     let due = p.follow_up_on ? parse(p.follow_up_on) : null;
     if (!due) {
       const base = parse(p.status === 'waiting' ? p.requested : (p.appointment_at || p.requested));
@@ -225,11 +226,13 @@
     const wed = parse(p.wedding_date) ? ` for ${fmtWedding(p.wedding_date)}` : '';
     const by = orderBy(p);
     if (kind === 'follow') kind = reasonOf(p);
+    if (kind === 'fitted') kind = 'deadline';
     const texts = {
       reply: [`Your appointment at Thomas Jeffery`, `Hi ${f},\n\nThanks for booking with us. `],
       waiting: [`Your appointment at Thomas Jeffery`, `Hi ${f},\n\nJust following up on your appointment request. Is there a day that works for you?`],
       came_in: [`Thomas Jeffery`, `Hi ${f},\n\nThanks again for coming in. Whenever you're ready to go ahead${wed}, let me know and we'll get things started.`],
       missed: [`Another time?`, `Hi ${f},\n\nSorry we missed you. Would you like to set up another time?`],
+      quote: [`Your quote from Thomas Jeffery`, `Hi ${f},\n\nJust checking in on the quote${wed}. Happy to answer any questions, or set up fittings whenever you're ready.`],
       deadline: [`Ordering in time${wed}`, `Hi ${f},\n\nTo have a custom suit ready${wed}, we'd want to place the order by ${by ? fmtShort(dayKey(by)) : 'soon'}. Let me know if you'd like to come in and finalise.`],
     };
     const [subject, body] = texts[kind] || texts.reply;
@@ -268,7 +271,8 @@
     const by = orderBy(p);
     const bits = [];
     if (p.wedding_date) bits.push(`Wedding ${esc(fmtWedding(p.wedding_date))}`);
-    bits.push(p.status === 'waiting' ? `asked ${esc(fmtShort(p.requested))}, waiting on them` : p.status === 'missed' ? 'missed the appointment' : `came in ${esc(fmtShort(p.appointment_at || p.requested))}`);
+    bits.push(p.status === 'waiting' ? `asked ${esc(fmtShort(p.requested))}, waiting on them` : p.status === 'missed' ? 'missed the appointment'
+      : p.status === 'quote' ? 'quote given' : p.status === 'fitted' ? 'fittings done, ready to order' : `came in ${esc(fmtShort(p.appointment_at || p.requested))}`);
     return `<div class="card">${nameBtn(p)} ${typeTag(p)}
       <div class="meta">${bits.join(' · ')}</div>
       ${p.notes ? `<div class="what">${esc(p.notes.length > 160 ? p.notes.slice(0, 157) + '…' : p.notes)}</div>` : ''}
@@ -296,7 +300,7 @@
       <p class="sub">Booked on the website and nobody has replied yet. Set a time once it's agreed, or tap Replied while you wait to hear back.</p>
       ${nr.length ? `<div class="cards">${nr.map(replyCard).join('')}</div>` : empty('All caught up. Nobody is waiting on a reply.')}</section>`;
     if (tab === 'follow') v.innerHTML = `<section><h2>Follow up</h2>
-      <p class="sub">Came in or asked, but haven't ordered yet, in the order they're due. Each one comes back on its own: 2 weeks after a visit, 1 week after you've replied, 2 days after a no-show, and sooner when a custom order deadline is close ("order custom by" is ${CUSTOM_WEEKS} weeks before the wedding).</p>
+      <p class="sub">Came in or asked, but haven't ordered yet, in the order they're due. Each one comes back on its own: 2 weeks after a visit or a quote, 1 week after you've replied, 2 days after a no-show, and two weeks before the order deadline once fittings are done ("order custom by" is ${CUSTOM_WEEKS} weeks before the wedding).</p>
       ${fu.length ? `<div class="cards">${fu.map(followCard).join('')}</div>` : empty('Nobody to follow up with right now.')}</section>`;
     if (tab === 'all') v.innerHTML = allView();
     if (tab === 'parties') v.innerHTML = partiesView();
@@ -307,7 +311,7 @@
     const count = (s) => people.filter((p) => p.status === s).length;
     const ask = askCameIn(), wk = thisWeek();
     return `<div class="stages">
-        ${[['booked', 'Booked'], ['came_in', 'Came in'], ['ordered', 'Ordered'], ['picked_up', 'Picked up']].map(([s, l]) => `<button class="stage" data-filter="${s}"><div class="n">${count(s)}</div><div class="l">${l}</div></button>`).join('')}
+        ${[['booked', 'Booked'], ['came_in', 'Came in'], ['quote', 'Quote given'], ['ordered', 'Ordered'], ['picked_up', 'Picked up']].map(([s, l]) => `<button class="stage" data-filter="${s}"><div class="n">${count(s)}</div><div class="l">${l}</div></button>`).join('')}
         <button class="stage warn" data-filter="waiting"><div class="n">${count('waiting')}</div><div class="l">Waiting on them</div></button>
         <button class="stage warn" data-filter="new"><div class="n">${nr.length}</div><div class="l">Waiting on us</div></button>
       </div>
@@ -441,7 +445,7 @@
     $('#panel').innerHTML = `<button class="btn small close" data-close>Close</button>
       <h3>${esc(p.name)}</h3><div class="meta">${typeTag(p)} ${p.source === 'website' ? 'Booked on the website' : p.source === 'import' ? 'From the appointments inbox' : 'Added by hand'} · first asked ${esc(fmtShort(p.requested))}</div>
       <div class="stagebtns">${STAGES.map(([s, l]) => `<button class="${p.status === s ? 'on' : ''}" data-setstage="${s}">${l}</button>`).join('')}</div>
-      <div class="row">${contactBtns(p, ['came_in', 'waiting', 'missed'].includes(p.status) ? 'follow' : 'reply')}
+      <div class="row">${contactBtns(p, FOLLOW_STAGES.includes(p.status) ? 'follow' : 'reply')}
         ${p.type === 'Wedding' || p.party_size > 1 ? `<button class="btn" data-party="${p.id}">${partyOf(p.id).length ? `Wedding party sheet (${partyOf(p.id).length})` : 'Start a wedding party sheet'}</button>` : ''}</div>
       <div class="callbox" id="callbox" ${focus === 'call' ? '' : 'hidden'}>
         <div class="num">${esc(p.phone)}</div>

@@ -100,7 +100,7 @@ async function sameText(a, b) {
 /* ── Data API ────────────────────────────────────────────────────────────── */
 
 const EDITABLE = ['name', 'contact', 'email', 'phone', 'type', 'service', 'custom', 'status', 'appointment_at', 'appointment_note', 'wedding_date', 'party_size', 'notes', 'follow_up_on', 'optin'];
-const STAGE_WORDS = { new: 'Needs a reply', waiting: 'Waiting on them', booked: 'Booked', came_in: 'Came in', ordered: 'Ordered', paid: 'Paid', picked_up: 'Picked up', cancelled: 'Cancelled', missed: 'No-show', removed: 'Removed' };
+const STAGE_WORDS = { new: 'Needs a reply', waiting: 'Waiting on them', booked: 'Booked', came_in: 'Came in', quote: 'Quote given', fitted: 'Fittings done', ordered: 'Ordered', paid: 'Paid', picked_up: 'Picked up', cancelled: 'Cancelled', missed: 'No-show', removed: 'Removed' };
 
 async function api(request, db, path, url, context) {
   try {
